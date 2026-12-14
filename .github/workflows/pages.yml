@@ -9,6 +9,8 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # Creating the Pages site the first time needs this. Later deploys only publish.
+  administration: write
 
 concurrency:
   group: pages
@@ -26,6 +28,9 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
+        with:
+          # Turn Pages on for this repo if it is not already, using Actions as the source.
+          enablement: true
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
