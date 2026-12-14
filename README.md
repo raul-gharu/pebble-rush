@@ -20,7 +20,11 @@ python -m http.server
 
 Then open the URL it prints (for example `http://localhost:3000` or `http://localhost:8000`).
 
-The live copy is at <https://raul-gharu.github.io/pebble-rush/>.
+## Live site
+
+`main` is published by the **Deploy GitHub Pages** workflow. The site is meant to be <https://raul-gharu.github.io/pebble-rush/>.
+
+GitHub only serves that URL after Pages is switched on once, and this repo's automation token cannot flip that switch. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then re-run **Deploy GitHub Pages**. After that, every push to `main` updates the site.
 
 ## Controls
 
