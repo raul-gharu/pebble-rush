@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#12384a">
+  <meta name="description" content="Pebble Rush — a momentum platformer about a penguin on the ice.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pebble Rush">
+  <title>Pebble Rush</title>
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #12384a;
+      overflow: hidden;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #game {
+      position: absolute;
+      inset: 0;
+    }
+    #game canvas {
+      touch-action: none;
+    }
+    #ui {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      font-family: Verdana, sans-serif;
+    }
+    #debug {
+      position: absolute;
+      top: calc(12px + env(safe-area-inset-top));
+      left: calc(12px + env(safe-area-inset-left));
+      margin: 0;
+      padding: 8px 10px;
+      color: #e7f6ff;
+      background: rgba(4, 24, 34, 0.55);
+      border-radius: 8px;
+      font: 13px/1.45 ui-monospace, monospace;
+      white-space: pre;
+    }
+    #debug-toggle {
+      pointer-events: auto;
+      position: absolute;
+      top: calc(10px + env(safe-area-inset-top));
+      right: calc(10px + env(safe-area-inset-right));
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 10px;
+      color: #e7f6ff;
+      background: rgba(4, 24, 34, 0.4);
+      font: 12px/1 ui-monospace, monospace;
+      opacity: 0.7;
+    }
+    #debug-toggle:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+    #stick {
+      position: absolute;
+      width: 0;
+      height: 0;
+    }
+    #stick-base {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 144px;
+      height: 144px;
+      margin-left: -72px;
+      margin-top: -72px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      box-sizing: border-box;
+    }
+    #stick-knob {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 40px;
+      height: 40px;
+      margin-left: -20px;
+      margin-top: -20px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.38);
+    }
+    #hint {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      margin: 0;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 14px;
+      text-shadow: 0 1px 2px rgba(4, 24, 34, 0.8);
+    }
+    /* Author display rules must not override the hidden attribute,
+       or an invisible full-screen layer swallows taps. */
+    [hidden] {
+      display: none !important;
+    }
+    #boot-error:not([hidden]) {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding: 24px;
+      color: #e7f6ff;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- Serve this folder over HTTP. ES modules do not run from file:// -->
+  <div id="game"></div>
+  <div id="ui">
+    <button id="debug-toggle" type="button" aria-pressed="false" aria-label="Toggle debug readout">dbg</button>
+    <p id="debug" hidden></p>
+    <div id="stick" hidden>
+      <div id="stick-base"></div>
+      <div id="stick-knob"></div>
+    </div>
+    <p id="hint">Drag the left side to run. Tap the right side to jump.</p>
+  </div>
+  <p id="boot-error" hidden></p>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.85.2/dist/phaser.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
