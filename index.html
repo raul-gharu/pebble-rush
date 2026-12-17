@@ -2535,8 +2535,14 @@ function buildUI(screen, w, h, safe) {
       if (secondary) buttons.push(button('secondary', (w - Math.min(220, btnW)) / 2, yb - bh3 - 10, Math.min(220, btnW), 46, secondary, false));
     }
   } else if (screen === 'play') {
-    var bsz = h >= 360 ? 52 : Math.round(Math.max(26, Math.min(36, h * 0.13)));
-    var by = h - safe.b - bsz;
+    var bsz, by;
+    if (!wide) {
+      bsz = h < 640 ? 32 : 52;
+      by = h - bsz - 1;
+    } else {
+      bsz = h >= 360 ? 52 : Math.round(Math.max(26, Math.min(36, h * 0.13)));
+      by = h - safe.b - bsz;
+    }
     buttons.push(button('left', safe.l, by, bsz, bsz, '◀', false));
     buttons.push(button('right', safe.l + bsz + 8, by, bsz, bsz, '▶', false));
     buttons.push(button('slide', w - safe.r - bsz, by, bsz, bsz, 'SLIDE', false));
@@ -2605,26 +2611,37 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawHUD(ctx, G, w, h, safe) {
-  var timeScale = w < 420 ? 3 : 4;
+  var portrait = h > w;
+  var timeScale = portrait ? 2 : (w < 420 ? 3 : 4);
   var label = fmtTime(G.time);
   var tw = textWidth(label, timeScale);
   ctx.fillStyle = 'rgba(2,6,23,0.55)';
-  ctx.fillRect(w / 2 - tw / 2 - 8, safe.t - 2, tw + 16, timeScale * 5 + 8);
+  ctx.fillRect(w / 2 - tw / 2 - 6, safe.t - 1, tw + 12, timeScale * 5 + 6);
   drawPixelText(ctx, label, w / 2, safe.t, timeScale, '#f8fafc', 'center');
   var prog = clamp(G.maxX / Math.max(1, G.world.endX), 0, 1);
-  var bw = Math.min(180, w * 0.36);
+  var bw = portrait ? Math.min(64, Math.round(w * 0.28)) : Math.min(180, w * 0.36);
   var bx = (w - bw) / 2;
-  var by = safe.t + timeScale * 5 + 8;
+  var by = safe.t + timeScale * 5 + (portrait ? 6 : 8);
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(bx, by, bw, 6);
+  ctx.fillRect(bx, by, bw, 5);
   ctx.fillStyle = '#fde68a';
-  ctx.fillRect(bx, by, Math.max(0, bw * prog), 6);
+  ctx.fillRect(bx, by, Math.max(0, bw * prog), 5);
   var routeName = G.player.route === 'high' ? 'HIGH ROUTE' : G.player.route === 'mid' ? 'MID ROUTE' : G.player.route === 'low' ? 'LOW ROUTE' : ZONES[G.zoneId].name.toUpperCase();
-  drawPixelText(ctx, routeName, w / 2, by + 8, 2, '#e2e8f0', 'center');
-  var hearts = Math.min(5, G.lives);
-  for (var i = 0; i < hearts; i++) drawHeart(ctx, safe.l + 58 + i * 16, safe.t + 8, 2);
-  drawGem(ctx, { x: safe.l + 62, y: safe.t + 28, hue: 48 }, 0);
-  drawPixelText(ctx, String(G.held), safe.l + 78, safe.t + 18, 2, '#fbcfe8', 'left');
+  drawPixelText(ctx, routeName, w / 2, by + 7, portrait ? 1 : 2, '#e2e8f0', 'center');
+  var hearts = Math.min(6, G.lives);
+  if (portrait) {
+    var top = safe.t + 44;
+    for (var i = 0; i < hearts; i++) {
+      drawHeart(ctx, safe.l + 8 + (i % 3) * 13, top + Math.floor(i / 3) * 11, 2);
+    }
+    var gy = top + 18 + (hearts > 3 ? 11 : 0);
+    drawGem(ctx, { x: safe.l + 12, y: gy + 6, hue: 48 }, 0);
+    drawPixelText(ctx, String(G.held), safe.l + 24, gy, 2, '#fbcfe8', 'left');
+  } else {
+    for (var n = 0; n < hearts; n++) drawHeart(ctx, safe.l + 58 + n * 16, safe.t + 8, 2);
+    drawGem(ctx, { x: safe.l + 62, y: safe.t + 28, hue: 48 }, 0);
+    drawPixelText(ctx, String(G.held), safe.l + 78, safe.t + 18, 2, '#fbcfe8', 'left');
+  }
 
   if (G.zoneId === 0) {
     if (!G.tutor.slide) prompt(ctx, w, safe, 'Hold SLIDE downhill to gain speed!');
