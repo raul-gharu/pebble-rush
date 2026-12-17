@@ -1,6 +1,6 @@
 # Pebble The Penguin
 
-An original momentum platformer. Pebble races three zones — Ice Shelf, Crystal Caves and Aurora Summit — to relight the aurora beacons. High, mid and low routes split and rejoin. The whole game is one file, `index.html`: canvas drawing and Web Audio, no build and no external assets.
+An original momentum platformer. Pebble races three zones — Ice Shelf, Crystal Caves and Aurora Summit — to relight the aurora beacons. High, mid and low routes split and rejoin. The whole game is one plain-JS file, `index.html`, using Canvas and Web Audio. There is no Phaser, no build, and no external assets.
 
 ## Run it
 
@@ -12,7 +12,7 @@ python -m http.server
 
 or `npx serve`.
 
-The site is meant to be published from `main` by the **Deploy GitHub Pages** workflow, at <https://raul-gharu.github.io/pebble-rush/>. GitHub will not serve it until **Settings → Pages → Build and deployment → Source** is set to **GitHub Actions**.
+The site is meant to be published from `main` by the **Deploy GitHub Pages** workflow, at <https://raul-gharu.github.io/pebble-rush-grok/>. GitHub will not serve it until **Settings → Pages → Build and deployment → Source** is set to **GitHub Actions**.
 
 ## Controls
 
