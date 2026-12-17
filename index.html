@@ -1,147 +1,2244 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#12384a">
-  <meta name="description" content="Pebble Rush — a momentum platformer about a penguin on the ice.">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Pebble Rush">
-  <title>Pebble Rush</title>
-  <link rel="icon" href="assets/icons/icon-192.png">
-  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-  <link rel="manifest" href="manifest.webmanifest">
-  <style>
-    html, body {
-      margin: 0;
-      height: 100%;
-      background: #12384a;
-      overflow: hidden;
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      touch-action: none;
-      overscroll-behavior: none;
-      -webkit-user-select: none;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    #game {
-      position: absolute;
-      inset: 0;
-    }
-    #game canvas {
-      touch-action: none;
-    }
-    #ui {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      font-family: Verdana, sans-serif;
-    }
-    #debug {
-      position: absolute;
-      top: calc(12px + env(safe-area-inset-top));
-      left: calc(12px + env(safe-area-inset-left));
-      margin: 0;
-      padding: 8px 10px;
-      color: #e7f6ff;
-      background: rgba(4, 24, 34, 0.55);
-      border-radius: 8px;
-      font: 13px/1.45 ui-monospace, monospace;
-      white-space: pre;
-    }
-    #debug-toggle {
-      pointer-events: auto;
-      position: absolute;
-      top: calc(10px + env(safe-area-inset-top));
-      right: calc(10px + env(safe-area-inset-right));
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 0;
-      border-radius: 10px;
-      color: #e7f6ff;
-      background: rgba(4, 24, 34, 0.4);
-      font: 12px/1 ui-monospace, monospace;
-      opacity: 0.7;
-    }
-    #debug-toggle:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: 2px;
-    }
-    #stick {
-      position: absolute;
-      width: 0;
-      height: 0;
-    }
-    #stick-base {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 144px;
-      height: 144px;
-      margin-left: -72px;
-      margin-top: -72px;
-      border: 2px solid rgba(255, 255, 255, 0.28);
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.06);
-      box-sizing: border-box;
-    }
-    #stick-knob {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 40px;
-      height: 40px;
-      margin-left: -20px;
-      margin-top: -20px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.38);
-    }
-    #hint {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: calc(22px + env(safe-area-inset-bottom));
-      margin: 0;
-      text-align: center;
-      color: rgba(255, 255, 255, 0.88);
-      font-size: 14px;
-      text-shadow: 0 1px 2px rgba(4, 24, 34, 0.8);
-    }
-    /* Author display rules must not override the hidden attribute,
-       or an invisible full-screen layer swallows taps. */
-    [hidden] {
-      display: none !important;
-    }
-    #boot-error:not([hidden]) {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      margin: 0;
-      padding: 24px;
-      color: #e7f6ff;
-      text-align: center;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pebble The Penguin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2307131c'/%3E%3Crect x='4' y='4' width='8' height='8' fill='%231b2744'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23f7fbff'/%3E%3C/svg%3E">
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    height: 100dvh;
+    background: #07131c;
+    overflow: hidden;
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #c { display: block; width: 100%; height: 100%; touch-action: none; }
+  #safe {
+    position: fixed;
+    left: 0; top: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    pointer-events: none;
+    visibility: hidden;
+  }
+</style>
 </head>
 <body>
-  <!-- Serve this folder over HTTP. ES modules do not run from file:// -->
-  <div id="game"></div>
-  <div id="ui">
-    <button id="debug-toggle" type="button" aria-pressed="false" aria-label="Toggle debug readout">dbg</button>
-    <p id="debug" hidden></p>
-    <div id="stick" hidden>
-      <div id="stick-base"></div>
-      <div id="stick-knob"></div>
-    </div>
-    <p id="hint">Drag the left side to run. Tap the right side to jump.</p>
-  </div>
-  <p id="boot-error" hidden></p>
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.85.2/dist/phaser.min.js"></script>
-  <script type="module" src="src/main.js"></script>
+<canvas id="c"></canvas>
+<div id="safe"></div>
+<script>
+'use strict';
+/* Pebble The Penguin — original momentum platformer.
+   One file, no external assets. Art is drawn here. Sound is Web Audio.
+   Sections: config, audio, input, terrain, physics, entities, camera, UI, loop. */
+
+/* ============================================================
+   CONFIG
+   Distances are pixels. Time is seconds. The simulation steps
+   at a fixed 60 Hz so the feel does not depend on the screen.
+   ============================================================ */
+var H = 7.4; // Stretches flat ground and slopes so a clear run lasts about a minute and a half.
+var PHYS = {
+  accel: 980,          // How fast a run builds toward top speed.
+  brake: 1700,         // How hard reversing scrubs speed off.
+  friction: 260,       // Slowing on a flat when you let go.
+  slideFriction: 42,   // Belly-slide keeps its speed. Lower = longer glide.
+  top: 370,            // Fastest a normal run will push itself.
+  slideTop: 560,       // Slide cap before a slope adds more.
+  max: 860,            // Absolute cap, including downhill.
+  slope: 720,          // Downhill pull. Multiplied by the slope's downward tilt.
+  grav: 1680,
+  air: 720,
+  jump: 560,
+  jumpCut: 0.46,       // Tap-jump keeps this fraction of upward speed.
+  loopMin: 320,        // Below this, a loop will not hold him on the ceiling.
+  dashBase: 480,
+  dashExtra: 420,
+  spring: -820,
+  bounce: -980,
+  boost: 640
+};
+
+var ZONES = [
+  { name: 'Ice Shelf', sky: ['#073044', '#1a6f8a', '#d7f4fb'], ground: '#8fd0e0', ice: '#e7f8ff', accent: '#f4fbff' },
+  { name: 'Crystal Caves', sky: ['#14081f', '#3b1760', '#7a4ea3'], ground: '#5b3d86', ice: '#d7c4ff', accent: '#f0abfc' },
+  { name: 'Aurora Summit', sky: ['#07111f', '#12324a', '#1e4d3a'], ground: '#d5e6ef', ice: '#f7fbff', accent: '#86efac' }
+];
+
+/* ============================================================
+   AUDIO — original chiptune, generated, nothing sampled
+   ============================================================ */
+var actx = null, master = null, muted = false, music = { t: 0, i: 0, zone: -1 };
+var TUNES = {
+  title: [523, 659, 784, 659, 587, 698, 523, 440],
+  0: [392, 440, 523, 440, 392, 349, 330, 392],
+  1: [330, 415, 494, 370, 330, 494, 554, 415],
+  2: [440, 554, 659, 587, 494, 659, 740, 554]
+};
+
+function ensureAudio() {
+  if (!actx) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    actx = new AC();
+    master = actx.createGain();
+    master.gain.value = 0.18;
+    master.connect(actx.destination);
+  }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+
+function blip(freq, dur, type, gain) {
+  if (muted || !actx) return;
+  var o = actx.createOscillator();
+  var g = actx.createGain();
+  o.type = type || 'square';
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(gain || 0.05, actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+  o.connect(g); g.connect(master);
+  o.start();
+  o.stop(actx.currentTime + dur);
+}
+
+function stepMusic(dt, which) {
+  if (muted || !actx) return;
+  if (music.zone !== which) { music.zone = which; music.t = 0; music.i = 0; }
+  music.t -= dt;
+  if (music.t > 0) return;
+  var notes = TUNES[which] || TUNES.title;
+  blip(notes[music.i % notes.length], 0.18, 'square', 0.04);
+  music.i++;
+  music.t = 0.22;
+}
+
+/* ============================================================
+   SMALL HELPERS
+   ============================================================ */
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function approach(v, target, max) {
+  var d = target - v;
+  if (Math.abs(d) <= max) return target;
+  return v + Math.sign(d) * max;
+}
+function fmtTime(t) {
+  t = Math.max(0, t);
+  var m = Math.floor(t / 60);
+  var s = Math.floor(t % 60);
+  return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+/* ============================================================
+   TERRAIN BUILDER
+   Ground is a set of polylines. x grows to the right, y grows
+   down the screen. H stretches the long runs; jump gaps do not
+   grow with it, so they stay clearable.
+   ============================================================ */
+function Builder(zoneId) {
+  this.zoneId = zoneId;
+  this.paths = [];
+  this.entities = [];
+  this.path = null;
+  this.pi = -1;
+  this.x = 0;
+  this.y = 0;
+  this.route = 'main';
+  this.scenic = null;
+  this.beaconPos = null;
+}
+
+Builder.prototype.begin = function (x, y, route) {
+  this.x = x; this.y = y; this.route = route || this.route;
+  this.path = {
+    route: this.route,
+    pts: [{ x: x, y: y, kind: 'ground' }],
+    gap: 0,
+    deathGap: false,
+    nextIndex: -1,
+    loops: []
+  };
+  this.pi = this.paths.length;
+  this.paths.push(this.path);
+};
+
+Builder.prototype.child = function () {
+  var b = new Builder(this.zoneId);
+  b.paths = this.paths;
+  b.entities = this.entities;
+  b.scenic = this.scenic;
+  return b;
+};
+
+Builder.prototype.line = function (dx, dy, kind) {
+  this.x += dx;
+  this.y += dy;
+  this.path.pts.push({ x: this.x, y: this.y, kind: kind || 'ground' });
+};
+Builder.prototype.flat = function (w, kind) { this.line(w * H, 0, kind); };
+Builder.prototype.down = function (w, h) { this.line(w * H, h * H); };
+Builder.prototype.up = function (w, h) { this.line(w * H, -h * H); };
+
+Builder.prototype.crest = function (w, h) {
+  var steps = 14;
+  var x0 = this.x, y0 = this.y;
+  var W = w * H, Hh = h * H;
+  for (var i = 1; i <= steps; i++) {
+    var t = i / steps;
+    this.path.pts.push({
+      x: x0 + W * t,
+      y: y0 - Math.sin(t * Math.PI) * Hh,
+      kind: 'ground'
+    });
+  }
+  this.x = x0 + W;
+  this.y = y0;
+};
+
+Builder.prototype.gap = function (w, death) {
+  var approach = this.pi;
+  var y = this.y;
+  var x0 = this.x;
+  this.path.gap = w;
+  this.path.deathGap = !!death;
+  this.begin(x0 + w, y, this.route);
+  this.paths[approach].nextIndex = this.pi;
+  if (death) {
+    this.entities.push({ type: 'pit', x: x0 + 8, w: Math.max(12, w - 16), y: y + 64, route: this.route });
+  } else {
+    /* A shallow ditch under a missed jump, so the route still continues. */
+    var ditch = this.child();
+    ditch.begin(x0 + 6, y + 42, this.route);
+    ditch.line(Math.max(16, w - 12), 0, 'ground');
+    ditch.line(70, -42, 'ground');
+    ditch.path.nextIndex = this.pi;
+  }
+};
+
+Builder.prototype.hint = function (route, action, x, x2) {
+  var x0 = x == null ? this.x : x;
+  this.entities.push({
+    type: 'hint', route: route, action: action,
+    x: x0, x2: x2 == null ? x0 + 90 : x2,
+    used: false, tapped: false
+  });
+};
+
+Builder.prototype.sign = function (text, arrow) {
+  this.entities.push({ type: 'sign', x: this.x, y: this.y, text: text, arrow: arrow || 0, route: this.route });
+};
+Builder.prototype.markScenic = function () { this.scenic = { x: this.x, y: this.y }; };
+Builder.prototype.checkpoint = function () {
+  this.entities.push({ type: 'flag', x: this.x, y: this.y, route: this.route, got: false });
+};
+Builder.prototype.sprinkle = function (n) {
+  var pts = this.path.pts;
+  if (pts.length < 2) return;
+  var a = pts[pts.length - 2], c = pts[pts.length - 1];
+  for (var i = 1; i <= n; i++) {
+    var t = i / (n + 1);
+    this.entities.push({
+      type: 'crystal',
+      x: a.x + (c.x - a.x) * t,
+      y: a.y + (c.y - a.y) * t - 28,
+      hue: (this.entities.length * 53 + i * 37) % 360,
+      route: this.route, got: false, loose: false, vx: 0, vy: 0, life: 0
+    });
+  }
+};
+Builder.prototype.crab = function (kind) {
+  this.entities.push({
+    type: 'crab', kind: kind, x: this.x, y: this.y - 14, ground: this.y,
+    home: this.x, range: 90, dir: 1, vy: 0, hop: 0.4 + (this.entities.length % 5) * 0.2,
+    route: this.route
+  });
+};
+Builder.prototype.spikes = function (n) {
+  for (var i = 0; i < n; i++) this.entities.push({ type: 'spike', x: this.x + i * 26, y: this.y, route: this.route });
+};
+Builder.prototype.icicle = function () {
+  this.entities.push({ type: 'icicle', x: this.x, y: this.y - 110, base: this.y - 110, vy: 0, on: false, rest: 0, route: this.route });
+};
+Builder.prototype.snowball = function () {
+  this.entities.push({ type: 'snowball', x: this.x, y: this.y - 16, home: this.x, vx: 30, route: this.route });
+};
+Builder.prototype.bob = function () {
+  this.entities.push({ type: 'bob', x: this.x, y: this.y - 78, base: this.y - 78, route: this.route });
+};
+Builder.prototype.spring = function () {
+  this.entities.push({ type: 'spring', x: this.x, y: this.y, route: this.route });
+};
+Builder.prototype.boost = function () {
+  this.entities.push({ type: 'boost', x: this.x - 20, y: this.y, w: 90, route: this.route });
+};
+Builder.prototype.bounce = function () {
+  this.entities.push({ type: 'bounce', x: this.x, y: this.y, route: this.route });
+};
+Builder.prototype.heart = function (x, y) {
+  this.entities.push({ type: 'heart', x: x == null ? this.x : x, y: y == null ? this.y - 36 : y, route: this.route, got: false });
+};
+Builder.prototype.plat = function (x, y, w, opts) {
+  opts = opts || {};
+  this.entities.push({
+    type: 'plat', x: x, y: y, w: w, h: 12, baseX: x, baseY: y,
+    amp: opts.amp || 0, axis: opts.axis || 'y', phase: opts.phase || 0,
+    crumble: !!opts.crumble, stand: 0, fallen: 0, route: this.route
+  });
+};
+Builder.prototype.current = function (w, h, speed) {
+  this.entities.push({ type: 'current', x: this.x, y: this.y - h, w: w * H, h: h, speed: speed, route: this.route });
+};
+Builder.prototype.wind = function (w, h, force) {
+  this.entities.push({ type: 'wind', x: this.x, y: this.y - h, w: w, h: h, force: force, route: this.route });
+};
+Builder.prototype.bridge = function (w, fast) {
+  this.line(w, 0, fast ? 'bridgeFast' : 'bridge');
+};
+Builder.prototype.thin = function (w) { this.flat(w, 'thin'); };
+Builder.prototype.loop = function (r) {
+  var loop = { cx: this.x, cy: this.y - r, r: r, enterX: this.x, enterY: this.y };
+  this.path.loops.push(loop);
+  this.entities.push({ type: 'loop', cx: loop.cx, cy: loop.cy, r: r, route: this.route });
+  this.line(r * 2, 0, 'ground');
+};
+Builder.prototype.placeBeacon = function () {
+  this.beaconPos = { x: this.x, y: this.y };
+  this.entities.push({ type: 'beacon', x: this.x, y: this.y, route: 'main' });
+};
+Builder.prototype.secret = function () {
+  this.sign('SECRET', -1);
+  var x = this.x + 20, y = this.y - 74;
+  this.plat(x, y, 130);
+  for (var i = 0; i < 6; i++) {
+    this.entities.push({
+      type: 'crystal', x: x + 18 + i * 18, y: y - 22,
+      hue: (40 + i * 50) % 360, route: this.route, got: false, loose: false, vx: 0, vy: 0, life: 0
+    });
+  }
+  this.heart(x + 70, y - 24);
+};
+Builder.prototype.shortcut = function () {
+  /* A raised ledge just within a jump. The main path carries on below it. */
+  this.sign('SHORTCUT', -1);
+  var x = this.x + 48;
+  var y = this.y - 62;
+  this.plat(x, y, 210);
+  for (var i = 0; i < 4; i++) {
+    this.entities.push({
+      type: 'crystal', x: x + 30 + i * 42, y: y - 22,
+      hue: (200 + i * 40) % 360, route: this.route, got: false, loose: false, vx: 0, vy: 0, life: 0
+    });
+  }
+};
+
+/* Drop a hole. Caller continues on the far ledge. The returned builder
+   is the lower route, already given a floor under the hole. */
+Builder.prototype.dropHole = function (w, depth) {
+  var x0 = this.x, y0 = this.y;
+  var approach = this.pi;
+  this.path.gap = w;
+  this.path.deathGap = false;
+  this.begin(x0 + w, y0, this.route);
+  this.paths[approach].nextIndex = this.pi;
+  var low = this.child();
+  low.begin(x0 + 4, y0 + depth, 'low');
+  low.line(w + 80, 0, 'ground');
+  return low;
+};
+
+function stretchJoin(list, y) {
+  var endX = 0;
+  for (var i = 0; i < list.length; i++) if (list[i].x > endX) endX = list[i].x;
+  for (var j = 0; j < list.length; j++) {
+    var b = list[j];
+    if (b.x < endX) b.line(endX - b.x, 0, 'ground');
+    var dy = y - b.y;
+    var dx = Math.max(320, Math.abs(dy) * 2.4);
+    b.line(dx, dy, 'ground');
+  }
+  var tail = list[0].child();
+  tail.begin(list[0].x, list[0].y, 'main');
+  for (var k = 0; k < list.length; k++) {
+    list[k].path.nextIndex = tail.pi;
+    list[k].path.gap = 0;
+  }
+  return tail;
+}
+
+function bakePath(path, index) {
+  var segs = [];
+  var s = 0;
+  for (var i = 1; i < path.pts.length; i++) {
+    var a = path.pts[i - 1], b = path.pts[i];
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.hypot(dx, dy);
+    if (len < 0.001) continue;
+    var tx = dx / len, ty = dy / len;
+    segs.push({
+      a: a, b: b, len: len, s0: s, s1: s + len,
+      tx: tx, ty: ty, nx: ty, ny: -tx,
+      kind: b.kind || 'ground',
+      pi: index,
+      maxLife: b.kind === 'bridgeFast' ? 0.55 : b.kind === 'bridge' ? 1.05 : 0,
+      life: b.kind === 'bridgeFast' ? 0.55 : b.kind === 'bridge' ? 1.05 : 0,
+      broken: false
+    });
+    s += len;
+  }
+  path.segs = segs;
+  path.length = s;
+}
+
+function finishWorld(b) {
+  for (var i = 0; i < b.paths.length; i++) bakePath(b.paths[i], i);
+  var kill = -1e9, endX = 0;
+  for (var p = 0; p < b.paths.length; p++) {
+    var pts = b.paths[p].pts;
+    for (var k = 0; k < pts.length; k++) {
+      if (pts[k].y > kill) kill = pts[k].y;
+      if (pts[k].x > endX) endX = pts[k].x;
+    }
+  }
+  return {
+    zoneId: b.zoneId,
+    paths: b.paths,
+    entities: b.entities,
+    killY: kill + 420,
+    endX: Math.max(endX, b.beaconPos ? b.beaconPos.x : endX),
+    scenic: b.scenic || { x: 400, y: 0 },
+    beacon: b.beaconPos
+  };
+}
+
+/* ---- Zone layouts. Each route has its own downhill, hazards and crystals. ---- */
+function sharedLessons(B, kind) {
+  B.flat(240);
+  B.sprinkle(4);
+  if (kind === 0) {
+    var slide0 = B.x;
+    B.down(620, 150);
+    B.sprinkle(7);
+    B.markScenic();
+    B.hint('*', 'slide', slide0, B.x);
+    B.up(150, 70);
+    var charge0 = B.x;
+    B.flat(280);
+    B.hint('*', 'charge', charge0, B.x);
+    B.gap(150, false);
+  } else if (kind === 1) {
+    B.bounce();
+    B.flat(180);
+    B.down(560, 130);
+    B.sprinkle(6);
+    B.markScenic();
+    B.up(140, 60);
+    B.current(220, 70, 90);
+    B.flat(80);
+    B.gap(140, false);
+  } else {
+    B.wind(90, 160, 520);
+    B.flat(160);
+    B.down(640, 150);
+    B.sprinkle(6);
+    B.markScenic();
+    B.up(150, 64);
+    B.bridge(78, true);
+    B.flat(120);
+    B.gap(140, false);
+  }
+  B.flat(180);
+  B.checkpoint();
+  B.sign('HIGH ROUTE', -1);
+  B.sign('MID ROUTE', 0);
+  B.sign('LOW ROUTE', 1);
+}
+
+function iceHigh(h) {
+  h.sign('HIGH ROUTE', -1);
+  h.up(180, 90);
+  h.flat(120);
+  h.sprinkle(4);
+  h.spring();
+  h.flat(80);
+  h.icicle();
+  h.gap(130, false);
+  h.plat(h.x - 200, h.y - 20, 90, { crumble: true });
+  h.flat(160);
+  h.down(520, 120);
+  h.sprinkle(5);
+  h.hint('high', 'slide', h.x - 2000, h.x);
+  h.up(120, 50);
+  h.secret();
+  h.flat(140);
+  h.checkpoint();
+}
+function iceMid(m) {
+  m.sign('MID ROUTE', 0);
+  m.flat(80);
+  m.sprinkle(3);
+  m.down(120, 36);
+  m.boost();
+  m.loop(68);
+  m.flat(100);
+  m.bridge(120, false);
+  m.crab('patrol');
+  m.flat(140);
+  m.down(560, 130);
+  m.sprinkle(5);
+  m.snowball();
+  m.hint('mid', 'slide', m.x - 2200, m.x);
+  m.up(130, 56);
+  m.shortcut();
+  m.flat(160);
+  m.spikes(3);
+  m.checkpoint();
+}
+function iceLow(l) {
+  l.sign('LOW ROUTE', 1);
+  l.flat(100);
+  l.thin(80);
+  l.spikes(4);
+  l.flat(80);
+  l.crab('hopper');
+  l.down(540, 100);
+  l.sprinkle(5);
+  l.hint('low', 'slide', l.x - 2000, l.x);
+  l.flat(40);
+  l.sign('DANGER', 1);
+  l.gap(72, true);
+  l.flat(80);
+  l.checkpoint();
+}
+
+function caveHigh(h) {
+  h.sign('HIGH ROUTE', -1);
+  h.up(160, 80);
+  h.plat(h.x + 40, h.y - 10, 150, { amp: 36, axis: 'y', phase: 0.4 });
+  h.gap(110, false);
+  h.flat(100);
+  h.bob();
+  h.sprinkle(4);
+  h.icicle();
+  h.down(500, 110);
+  h.sprinkle(5);
+  h.hint('high', 'slide', h.x - 1800, h.x);
+  h.up(120, 48);
+  h.secret();
+  h.checkpoint();
+}
+function caveMid(m) {
+  m.sign('MID ROUTE', 0);
+  m.flat(100);
+  m.bounce();
+  m.sprinkle(4);
+  m.crab('hopper');
+  m.flat(120);
+  m.crest(280, 70);
+  m.down(520, 120);
+  m.sprinkle(5);
+  m.hint('mid', 'slide', m.x - 1800, m.x);
+  m.up(120, 50);
+  m.shortcut();
+  m.spring();
+  m.checkpoint();
+}
+function caveLow(l) {
+  l.sign('LOW ROUTE', 1);
+  l.current(200, 80, 110);
+  l.flat(60);
+  l.thin(70);
+  l.crab('bulwark');
+  l.spikes(3);
+  l.down(500, 90);
+  l.sprinkle(5);
+  l.hint('low', 'slide', l.x - 1800, l.x);
+  l.flat(36);
+  l.sign('DANGER', 1);
+  l.gap(72, true);
+  l.checkpoint();
+}
+
+function summitHigh(h) {
+  h.sign('HIGH ROUTE', -1);
+  h.up(170, 86);
+  h.wind(80, 180, 640);
+  h.flat(90);
+  h.icicle();
+  h.sprinkle(4);
+  h.spring();
+  h.gap(120, false);
+  h.down(540, 124);
+  h.sprinkle(5);
+  h.hint('high', 'slide', h.x - 2000, h.x);
+  h.up(130, 52);
+  h.secret();
+  h.checkpoint();
+}
+function summitMid(m) {
+  m.sign('MID ROUTE', 0);
+  m.flat(40);
+  m.down(100, 30);
+  m.boost();
+  m.loop(66);
+  m.bridge(70, true);
+  m.flat(80);
+  m.boost();
+  m.down(560, 130);
+  m.sprinkle(5);
+  m.hint('mid', 'slide', m.x - 2000, m.x);
+  m.up(120, 48);
+  m.shortcut();
+  m.crab('patrol');
+  m.checkpoint();
+}
+function summitLow(l) {
+  l.sign('LOW ROUTE', 1);
+  l.flat(70);
+  l.snowball();
+  l.spikes(4);
+  l.crab('bulwark');
+  l.thin(60);
+  l.down(520, 96);
+  l.sprinkle(5);
+  l.hint('low', 'slide', l.x - 1800, l.x);
+  l.flat(36);
+  l.sign('DANGER', 1);
+  l.gap(72, true);
+  l.checkpoint();
+}
+
+function secondHigh(h, id) {
+  h.up(140, 70);
+  h.sprinkle(3);
+  if (id === 0) { h.icicle(); h.flat(80); h.gap(120, false); }
+  if (id === 1) { h.bob(); h.plat(h.x + 30, h.y - 16, 130, { amp: 28, axis: 'x', phase: 1 }); h.gap(100, false); }
+  if (id === 2) { h.wind(70, 150, 480); h.icicle(); h.gap(110, false); }
+  h.down(420, 90);
+  h.sprinkle(4);
+  h.hint('high', 'slide', h.x - 1400, h.x);
+  h.up(90, 36);
+  h.checkpoint();
+}
+function secondMid(m, id) {
+  m.flat(80);
+  m.sprinkle(3);
+  if (id === 0) { m.crest(220, 56); m.crab('patrol'); }
+  if (id === 1) { m.bounce(); m.crab('hopper'); m.flat(80); }
+  if (id === 2) { m.bridge(64, true); m.boost(); }
+  m.down(400, 84);
+  m.sprinkle(4);
+  m.hint('mid', 'slide', m.x - 1400, m.x);
+  m.flat(30);
+  m.sign('DANGER', 1);
+  m.gap(72, true);
+  m.checkpoint();
+}
+function secondLow(l, id) {
+  l.flat(50);
+  if (id === 0) { l.spikes(3); l.thin(50); }
+  if (id === 1) { l.current(140, 64, 80); l.spikes(2); }
+  if (id === 2) { l.snowball(); l.crab('bulwark'); }
+  l.down(380, 70);
+  l.sprinkle(4);
+  l.hint('low', 'slide', l.x - 1200, l.x);
+  l.up(80, 28);
+  l.checkpoint();
+}
+
+function buildZone(id) {
+  var B = new Builder(id);
+  B.begin(70, 0, 'main');
+  sharedLessons(B, id);
+  var forkX = B.x;
+  var forkY = B.y;
+  B.hint('high', 'jump', forkX + 8, forkX + 70);
+  var high = B.child();
+  high.begin(forkX + 36, forkY - 26, 'high');
+  high.line(180, 0, 'ground');
+  (id === 0 ? iceHigh : id === 1 ? caveHigh : summitHigh)(high);
+
+  /* Long runway so the high jump has landed before the low hole. */
+  B.flat(240);
+  var holeAt = B.x;
+  B.hint('low', 'drop', holeAt - 180, holeAt + 160);
+  var low = B.dropHole(96, 160);
+  (id === 0 ? iceLow : id === 1 ? caveLow : summitLow)(low);
+  B.route = 'mid';
+  B.path.route = 'mid';
+  (id === 0 ? iceMid : id === 1 ? caveMid : summitMid)(B);
+
+  B = stretchJoin([B, high, low], B.y);
+  B.flat(120);
+  B.checkpoint();
+  B.sign('HIGH ROUTE', -1);
+  B.sign('MID ROUTE', 0);
+  B.sign('LOW ROUTE', 1);
+
+  var fork2 = B.x;
+  var fork2Y = B.y;
+  B.hint('high', 'jump', fork2 + 8, fork2 + 70);
+  var high2 = B.child();
+  high2.begin(fork2 + 36, fork2Y - 26, 'high');
+  high2.line(160, 0, 'ground');
+  secondHigh(high2, id);
+  B.flat(220);
+  var hole2 = B.x;
+  B.hint('low', 'drop', hole2 - 180, hole2 + 150);
+  var low2 = B.dropHole(90, 150);
+  secondLow(low2, id);
+  B.route = 'mid';
+  B.path.route = 'mid';
+  secondMid(B, id);
+
+  B = stretchJoin([B, high2, low2], B.y);
+  B.flat(80);
+  B.down(480, 110);
+  B.sprinkle(6);
+  B.hint('*', 'slide', B.x - 2000, B.x);
+  B.up(140, 64);
+  if (id === 0) B.boost();
+  if (id === 1) B.bounce();
+  if (id === 2) B.wind(80, 140, 420);
+  B.flat(100);
+  B.placeBeacon();
+  return finishWorld(B);
+}
+
+var WORLDS = [buildZone(0), buildZone(1), buildZone(2)];
+
+function cloneWorld(src) {
+  var paths = src.paths.map(function (p) {
+    var segs = p.segs.map(function (s) {
+      return {
+        a: s.a, b: s.b, len: s.len, s0: s.s0, s1: s.s1,
+        tx: s.tx, ty: s.ty, nx: s.nx, ny: s.ny, kind: s.kind,
+        pi: s.pi, maxLife: s.maxLife, life: s.maxLife, broken: false
+      };
+    });
+    return {
+      route: p.route, pts: p.pts, segs: segs, length: p.length,
+      gap: p.gap, deathGap: p.deathGap, nextIndex: p.nextIndex,
+      loops: p.loops
+    };
+  });
+  var entities = src.entities.map(function (e) {
+    var c = {};
+    for (var k in e) c[k] = e[k];
+    c.got = false; c.used = false; c.tapped = false; c.loose = false;
+    c.vx = e.vx || 0; c.vy = 0; c.on = false; c.stand = 0; c.fallen = 0;
+    if (e.type === 'snowball') c.x = e.home;
+    if (e.type === 'icicle') { c.y = e.base; c.vy = 0; c.rest = 0; }
+    if (e.type === 'crab') { c.x = e.home; c.y = e.ground - 14; c.vy = 0; }
+    if (e.type === 'plat') { c.x = e.baseX; c.y = e.baseY; }
+    return c;
+  });
+  return {
+    zoneId: src.zoneId, paths: paths, entities: entities,
+    killY: src.killY, endX: src.endX, scenic: src.scenic, beacon: src.beacon
+  };
+}
+
+/* ============================================================
+   PHYSICS
+   Ground speed is distance along the polyline per second.
+   Positive speed walks the path forward. A downward tangent
+   (ty > 0) adds speed; an upward one takes it away.
+   ============================================================ */
+function samplePath(path, s) {
+  if (!path || !path.segs.length) return null;
+  s = clamp(s, 0, Math.max(0, path.length - 0.001));
+  var segs = path.segs;
+  for (var i = 0; i < segs.length; i++) {
+    var seg = segs[i];
+    if (s <= seg.s1 || i === segs.length - 1) {
+      var t = seg.len ? (s - seg.s0) / seg.len : 0;
+      t = clamp(t, 0, 1);
+      return {
+        x: seg.a.x + (seg.b.x - seg.a.x) * t,
+        y: seg.a.y + (seg.b.y - seg.a.y) * t,
+        tx: seg.tx, ty: seg.ty, nx: seg.nx, ny: seg.ny,
+        kind: seg.kind, seg: seg, s: s
+      };
+    }
+  }
+  return null;
+}
+
+function yOnSeg(seg, x) {
+  var dx = seg.b.x - seg.a.x;
+  if (Math.abs(dx) < 6) return null;
+  var minx = Math.min(seg.a.x, seg.b.x), maxx = Math.max(seg.a.x, seg.b.x);
+  if (x < minx - 2 || x > maxx + 2) return null;
+  var t = (x - seg.a.x) / dx;
+  if (t < -0.02 || t > 1.02) return null;
+  return {
+    y: seg.a.y + (seg.b.y - seg.a.y) * clamp(t, 0, 1),
+    s: seg.s0 + seg.len * clamp(t, 0, 1),
+    seg: seg
+  };
+}
+
+function findFloor(G, x, prevY, y) {
+  var best = null;
+  var paths = G.world.paths;
+  for (var i = 0; i < paths.length; i++) {
+    var segs = paths[i].segs;
+    for (var k = 0; k < segs.length; k++) {
+      var seg = segs[k];
+      if (seg.broken) continue;
+      if (seg.ny > -0.12) continue;
+      var hit = yOnSeg(seg, x);
+      if (!hit) continue;
+      if (prevY <= hit.y + 8 && y >= hit.y - 3 && hit.y >= prevY - 6) {
+        if (!best || hit.y < best.y) best = { y: hit.y, s: hit.s, seg: seg, pi: seg.pi };
+      }
+    }
+  }
+  var ents = G.world.entities;
+  for (var e = 0; e < ents.length; e++) {
+    var p = ents[e];
+    if (p.type !== 'plat' || p.fallen > 0) continue;
+    if (x < p.x || x > p.x + p.w) continue;
+    var sy = p.y;
+    if (prevY <= sy + 8 && y >= sy - 3 && sy >= prevY - 6) {
+      if (!best || sy < best.y) best = { y: sy, s: -1, plat: p, pi: -1 };
+    }
+  }
+  return best;
+}
+
+function leaveGround(p, q) {
+  p.grounded = false;
+  p.mode = 'air';
+  p.vx = (q ? q.tx : 1) * p.gs;
+  p.vy = (q ? q.ty : 0) * p.gs;
+  p.onPlat = null;
+}
+
+function doJump(p, q) {
+  p.grounded = false;
+  p.mode = 'air';
+  p.onPlat = null;
+  p.vx = q.tx * p.gs;
+  p.vy = q.ty * p.gs - PHYS.jump;
+  p.cut = true;
+  blip(620, 0.08, 'square', 0.05);
+}
+
+function launchDash(G, p) {
+  var power = p.charge;
+  var spd = PHYS.dashBase + power * PHYS.dashExtra;
+  p.charging = false;
+  p.charge = 0;
+  p.pip = -1;
+  p.sliding = false;
+  p.grounded = false;
+  p.mode = 'air';
+  p.onPlat = null;
+  p.vx = (p.face || 1) * spd;
+  p.vy = -300 - power * 70;
+  p.dashT = 0.18;
+  G.tutor.dash = true;
+  blip(180, 0.12, 'sawtooth', 0.07);
+  burst(G, p.x, p.y, 10, '#e7f6ff', 160);
+}
+
+function stepGround(G, dt) {
+  var p = G.player;
+  var path = G.world.paths[p.pathIndex];
+  if (!path || !path.length) { p.grounded = false; return; }
+  var q = samplePath(path, p.s);
+  if (!q) { p.grounded = false; return; }
+
+  var input = G.input;
+  /* A belly-slide will not climb. If the hill wins, stand up and run. */
+  if (p.sliding && q.ty < -0.08 && p.gs < 120) p.sliding = false;
+  var sliding = p.sliding;
+  var cap = (sliding || p.charging) ? PHYS.slideTop : PHYS.top;
+  var dir = 0;
+  if (input.right && !input.left) dir = 1;
+  else if (input.left && !input.right) dir = -1;
+  if (dir) {
+    p.face = dir;
+    if (p.gs === 0 || Math.sign(p.gs) === dir) {
+      if (!p.sliding && Math.abs(p.gs) < PHYS.top) p.gs += dir * PHYS.accel * dt;
+      if (!p.sliding && Math.abs(p.gs) > PHYS.top && Math.sign(p.gs) === dir) p.gs = dir * PHYS.top;
+    } else {
+      p.gs += dir * PHYS.brake * dt;
+      if (Math.sign(p.gs) !== dir && Math.sign(p.gs) !== 0 && Math.abs(p.gs) < PHYS.brake * dt) p.gs = 0;
+    }
+  } else if (!sliding && !p.charging) {
+    p.gs = approach(p.gs, 0, PHYS.friction * dt);
+  } else {
+    p.gs = approach(p.gs, 0, PHYS.slideFriction * dt);
+  }
+  /* Downhill (positive ty) adds speed. Uphill takes it away. */
+  p.gs += PHYS.slope * q.ty * dt;
+  var helped = q.ty * Math.sign(p.gs || 1) > 0.12;
+  if (!helped && Math.abs(p.gs) > cap) p.gs = approach(p.gs, Math.sign(p.gs) * cap, 240 * dt);
+  p.gs = clamp(p.gs, -PHYS.max, PHYS.max);
+
+  if (input.jumpEdge && !p.charging) {
+    input.jumpEdge = false;
+    doJump(p, q);
+    return;
+  }
+
+  if (p.onPlat) {
+    /* Standing on a moving or crumbling platform, not a polyline. */
+    return;
+  }
+
+  p.s += p.gs * dt;
+  if (p.s < 0) { p.s = 0; p.gs = 0; }
+  if (p.s >= path.length - 0.001) {
+    q = samplePath(path, path.length - 0.01);
+    if (path.loops && path.loops.length && p.gs > PHYS.loopMin && !p.loopLock) {
+      var L = path.loops[path.loops.length - 1];
+      if (Math.abs(q.x - L.enterX) < 80) {
+        enterLoop(p, L);
+        return;
+      }
+    }
+    if (path.nextIndex >= 0 && !path.gap) {
+      p.pathIndex = path.nextIndex;
+      p.s = 1;
+      G.visited[G.world.paths[p.pathIndex].route] = true;
+      return;
+    }
+    p.x = q.x; p.y = q.y;
+    leaveGround(p, q);
+    return;
+  }
+  q = samplePath(path, p.s);
+  if (q.seg.broken) { leaveGround(p, q); p.x = q.x; p.y = q.y; return; }
+  p.x = q.x; p.y = q.y;
+  p.vx = q.tx * p.gs;
+  p.vy = q.ty * p.gs;
+  p.route = path.route;
+  G.visited[path.route] = true;
+
+  /* Bridges and thin ice live on the segment under his feet. */
+  if (q.kind === 'bridge' || q.kind === 'bridgeFast') {
+    q.seg.life -= dt;
+    if (q.seg.life <= 0) q.seg.broken = true;
+  }
+  if (q.kind === 'thin') {
+    if (Math.abs(p.gs) < 70) p.thinT += dt; else p.thinT = 0;
+    if (p.thinT > 0.45) { leaveGround(p, q); p.vy = 40; p.thinT = 0; }
+  } else p.thinT = 0;
+
+  tryLoop(G, p, q);
+}
+
+function enterLoop(p, L) {
+  p.mode = 'loop';
+  p.loop = L;
+  p.loopA = 0.18;
+  p.loopLock = true;
+  p.grounded = true;
+  blip(500, 0.06, 'square', 0.04);
+}
+
+function tryLoop(G, p, q) {
+  if (p.loopLock || p.gs < PHYS.loopMin) return;
+  var loops = G.world.paths[p.pathIndex].loops || [];
+  for (var i = 0; i < loops.length; i++) {
+    var L = loops[i];
+    if (Math.abs(p.x - L.enterX) < 22 && Math.abs(p.y - L.enterY) < 24) enterLoop(p, L);
+  }
+}
+
+function stepLoop(G, dt) {
+  var p = G.player;
+  var L = p.loop;
+  var a = p.loopA;
+  /* Tangent of increasing a: (cos a, -sin a). ty < 0 while climbing. */
+  var ty = -Math.sin(a);
+  /* Same slope pull as the ground, so a fast entry can reach the top. */
+  p.gs += PHYS.slope * ty * dt;
+  if (G.input.right) p.gs += PHYS.accel * 0.45 * dt;
+  p.gs = clamp(p.gs, 0, PHYS.max);
+  var upper = a > 0.8 && a < 5.2;
+  if ((upper && p.gs < PHYS.loopMin) || (a > 0.5 && p.gs < 80)) {
+    var pos = loopPoint(L, a);
+    p.mode = 'air';
+    p.grounded = false;
+    p.x = pos.x; p.y = pos.y;
+    p.vx = Math.cos(a) * p.gs;
+    p.vy = -Math.sin(a) * p.gs;
+    p.loop = null;
+    return;
+  }
+  p.loopA += (p.gs / L.r) * dt;
+  if (p.loopA >= Math.PI * 2 - 0.12) {
+    p.mode = 'air';
+    p.grounded = false;
+    p.loop = null;
+    p.loopLock = true;
+    var exit = loopPoint(L, Math.PI * 2);
+    p.x = exit.x + 6;
+    p.y = exit.y - 2;
+    p.vx = Math.max(p.gs, 220);
+    p.vy = -40;
+    return;
+  }
+  var q = loopPoint(L, p.loopA);
+  p.x = q.x; p.y = q.y;
+  p.vx = Math.cos(p.loopA) * p.gs;
+  p.vy = -Math.sin(p.loopA) * p.gs;
+}
+
+function loopPoint(L, a) {
+  return { x: L.cx + Math.sin(a) * L.r, y: L.cy + Math.cos(a) * L.r };
+}
+
+function stepAir(G, dt) {
+  var p = G.player;
+  var input = G.input;
+  if (input.right) { p.vx += PHYS.air * dt; p.face = 1; }
+  if (input.left) { p.vx -= PHYS.air * dt; p.face = -1; }
+  var ents = G.world.entities;
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i];
+    if (e.type === 'current' && inRect(p.x, p.y, e)) p.vx += e.speed * dt;
+    if (e.type === 'wind' && inRect(p.x, p.y - 10, e)) p.vy -= e.force * dt;
+  }
+  p.vy += PHYS.grav * dt;
+  if (p.vy > 920) p.vy = 920;
+  if (Math.abs(p.vx) > PHYS.max) p.vx = Math.sign(p.vx) * PHYS.max;
+  var prevY = p.y;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  if (p.cut && !input.jump && p.vy < 0) { p.vy *= PHYS.jumpCut; p.cut = false; }
+  if (p.vy < 40 && p.dashT > 0) { /* still launching */ }
+  var hit = p.vy > -30 ? findFloor(G, p.x, prevY, p.y) : null;
+  if (hit) {
+    p.grounded = true;
+    p.mode = 'run';
+    p.y = hit.y;
+    p.thinT = 0;
+    if (hit.plat) {
+      p.onPlat = hit.plat;
+      p.pathIndex = 0;
+      p.s = 0;
+      p.gs = p.vx;
+      p.route = hit.plat.route || p.route;
+    } else {
+      p.onPlat = null;
+      p.pathIndex = hit.pi;
+      p.s = hit.s;
+      var seg = hit.seg;
+      p.gs = p.vx * seg.tx + p.vy * seg.ty;
+      p.gs = clamp(p.gs, -PHYS.max, PHYS.max);
+      p.route = G.world.paths[hit.pi].route;
+      G.visited[p.route] = true;
+      var placed = samplePath(G.world.paths[hit.pi], p.s);
+      if (placed) { p.x = placed.x; p.y = placed.y; }
+    }
+  }
+}
+
+function inRect(x, y, e) {
+  return x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h;
+}
+
+/* ============================================================
+   ENTITIES
+   ============================================================ */
+function burst(G, x, y, n, colour, speed) {
+  for (var i = 0; i < n; i++) {
+    if (G.parts.length > 240) G.parts.shift();
+    var a = Math.random() * Math.PI * 2;
+    var s = speed * (0.3 + Math.random());
+    G.parts.push({
+      x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40,
+      life: 0.35 + Math.random() * 0.3, age: 0, colour: colour, r: 1 + Math.random() * 2
+    });
+  }
+}
+
+function scatterCrystals(G) {
+  var n = G.held;
+  G.held = 0;
+  for (var i = 0; i < n; i++) {
+    var a = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+    var s = 80 + Math.random() * 160;
+    G.world.entities.push({
+      type: 'crystal',
+      x: G.player.x, y: G.player.y - 16,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      hue: (i * 63) % 360, route: G.player.route,
+      got: false, loose: true, life: 5.2
+    });
+  }
+  blip(140, 0.14, 'sawtooth', 0.06);
+  burst(G, G.player.x, G.player.y, 8, '#fff', 80);
+}
+
+function hurt(G) {
+  var p = G.player;
+  if (G.invuln > 0 || G.won) return;
+  if (G.held > 0) {
+    scatterCrystals(G);
+    G.invuln = 1.35;
+    p.vy = Math.min(p.vy, -180);
+  } else {
+    loseLife(G);
+  }
+}
+
+function loseLife(G) {
+  G.lastHurt = { x: G.player.x, y: G.player.y, route: G.player.route, mode: G.player.mode, gs: G.player.gs };
+  if (G.invuln > 0 && G.player.y < G.world.killY - 10) return;
+  G.lives -= 1;
+  G.deaths += 1;
+  blip(90, 0.2, 'triangle', 0.07);
+  if (G.lives <= 0) {
+    G.screen = 'over';
+    G.player.grounded = false;
+    return;
+  }
+  respawn(G);
+}
+
+function respawn(G) {
+  var p = G.player;
+  var c = G.checkpoint;
+  p.x = c.x; p.y = c.y; p.s = c.s; p.pathIndex = c.pi;
+  p.gs = 0; p.vx = 0; p.vy = 0;
+  p.grounded = true; p.mode = 'run'; p.sliding = false; p.charging = false; p.charge = 0;
+  p.onPlat = null; p.loop = null; p.loopLock = false; p.thinT = 0;
+  G.invuln = 1.4;
+  G.visited[G.world.paths[c.pi].route] = true;
+}
+
+function overlap(p, e, r) {
+  var dx = p.x - e.x, dy = (p.y - 12) - e.y;
+  return dx * dx + dy * dy < r * r;
+}
+
+function stepEntities(G, dt) {
+  var p = G.player;
+  var list = G.world.entities;
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i];
+    if (e.type === 'crystal') {
+      if (e.loose) {
+        e.life -= dt;
+        e.vy += PHYS.grav * 0.6 * dt;
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if (e.y > p.y + 200) e.life = 0;
+      }
+      if (!e.got && e.life >= 0 && overlap(p, e, e.loose ? 16 : 18) && (!e.loose || e.life < 4.9)) {
+        e.got = true;
+        G.held += 1;
+        if (!e.loose) G.unique += 1;
+        blip(880 + (e.hue % 8) * 30, 0.05, 'square', 0.04);
+        burst(G, e.x, e.y, 4, 'hsl(' + e.hue + ',80%,70%)', 40);
+      }
+    } else if (e.type === 'heart' && !e.got && overlap(p, e, 18)) {
+      e.got = true; G.lives = Math.min(6, G.lives + 1); blip(700, 0.1, 'square', 0.05);
+    } else if (e.type === 'flag' && !e.got && overlap(p, e, 22)) {
+      e.got = true;
+      G.checkpoint = { x: p.x, y: p.y, s: p.s, pi: p.pathIndex };
+      blip(520, 0.1, 'square', 0.05);
+    } else     if (e.type === 'beacon' && p.x > e.x - 30 && p.x < e.x + 70 && Math.abs(p.y - e.y) < 110) {
+      if (!G.won) {
+        G.won = true;
+        G.screen = 'complete';
+        blip(660, 0.18, 'square', 0.06);
+      }
+    } else if (e.type === 'spring' && overlap(p, e, 20) && p.vy > -40) {
+      p.grounded = false; p.mode = 'air'; p.onPlat = null; p.vy = PHYS.spring; p.cut = false;
+      blip(300, 0.1, 'square', 0.05);
+    } else if (e.type === 'bounce' && overlap(p, e, 20) && p.vy > -80) {
+      p.grounded = false; p.mode = 'air'; p.onPlat = null; p.vy = PHYS.bounce; p.vx += 40; p.cut = false;
+      blip(360, 0.12, 'square', 0.05);
+    } else if (e.type === 'boost' && p.grounded && p.x > e.x && p.x < e.x + e.w && Math.abs(p.y - e.y) < 20) {
+      if (p.gs < PHYS.boost) p.gs = PHYS.boost;
+      blip(200, 0.05, 'sawtooth', 0.03);
+    } else if (e.type === 'spike' && overlap(p, { x: e.x, y: e.y - 8 }, 16)) {
+      hurt(G);
+    } else if (e.type === 'pit' && !p.grounded && p.mode !== 'loop' && p.x > e.x && p.x < e.x + e.w && p.y > e.y && p.y < e.y + 220) {
+      loseLife(G);
+    } else if (e.type === 'crab') stepCrab(G, e, dt);
+    else if (e.type === 'icicle') stepIcicle(G, e, dt);
+    else if (e.type === 'snowball') stepSnowball(G, e, dt);
+    else if (e.type === 'bob') {
+      e.y = e.base + Math.sin(G.time * 2.4 + e.x * 0.01) * 34;
+      if (overlap(p, e, 18)) hurt(G);
+    } else if (e.type === 'plat') stepPlat(G, e, dt);
+  }
+  /* Drop faded loose crystals. */
+  for (var j = list.length - 1; j >= 0; j--) {
+    if (list[j].type === 'crystal' && list[j].loose && (list[j].got || list[j].life <= 0)) list.splice(j, 1);
+  }
+}
+
+function stepCrab(G, e, dt) {
+  var p = G.player;
+  if (e.kind === 'patrol') {
+    e.x += e.dir * 46 * dt;
+    if (Math.abs(e.x - e.home) > e.range) e.dir *= -1;
+    e.y = e.ground - 14;
+  } else if (e.kind === 'hopper') {
+    e.hop -= dt;
+    e.vy += PHYS.grav * dt;
+    e.y += e.vy * dt;
+    if (e.y >= e.ground - 14) {
+      e.y = e.ground - 14;
+      e.vy = 0;
+      if (e.hop <= 0) { e.vy = -340; e.hop = 1.5; }
+    }
+  } else {
+    var near = Math.abs(p.x - e.x) < 170 && Math.abs(p.y - e.ground) < 80;
+    var dir = p.x < e.x ? -1 : 1;
+    e.x += dir * (near ? 110 : 28) * dt;
+    e.y = e.ground - 16;
+  }
+  if (overlap(p, e, e.kind === 'bulwark' ? 20 : 16)) hurt(G);
+}
+
+function stepIcicle(G, e, dt) {
+  var p = G.player;
+  if (!e.on && Math.abs(p.x - e.x) < 36 && p.y > e.base) e.on = true;
+  if (e.on) {
+    e.vy += PHYS.grav * dt;
+    e.y += e.vy * dt;
+    if (e.y > e.base + 160) { e.rest += dt; if (e.rest > 1.2) { e.y = e.base; e.vy = 0; e.on = false; e.rest = 0; } }
+  }
+  if (overlap(p, e, 12)) hurt(G);
+}
+
+function stepSnowball(G, e, dt) {
+  e.vx += 90 * dt;
+  e.x += e.vx * dt;
+  if (e.x > e.home + 520) { e.x = e.home; e.vx = 30; }
+  if (overlap(G.player, e, 16)) hurt(G);
+}
+
+function stepPlat(G, e, dt) {
+  if (e.fallen > 0) {
+    e.fallen -= dt;
+    e.y += 180 * dt;
+    if (e.fallen <= 0) { e.y = e.baseY; e.x = e.baseX; e.stand = 0; }
+    return;
+  }
+  var t = G.time * 1.3 + e.phase;
+  if (e.amp) {
+    if (e.axis === 'x') e.x = e.baseX + Math.sin(t) * e.amp;
+    else e.y = e.baseY + Math.sin(t) * e.amp;
+  }
+  var p = G.player;
+  if (p.onPlat === e) {
+    if (e.crumble) {
+      e.stand += dt;
+      if (e.stand > 0.48) { e.fallen = 1.6; p.onPlat = null; p.grounded = false; p.mode = 'air'; }
+    }
+  } else if (!e.crumble) e.stand = 0;
+}
+
+function stepParts(G, dt) {
+  for (var i = G.parts.length - 1; i >= 0; i--) {
+    var p = G.parts[i];
+    p.age += dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += 400 * dt;
+    if (p.age > p.life) G.parts.splice(i, 1);
+  }
+}
+
+/* ============================================================
+   PLAYER STEP
+   ============================================================ */
+function freshPlayer(world) {
+  var q = samplePath(world.paths[0], 0);
+  return {
+    x: q.x, y: q.y, s: 0, pathIndex: 0, route: world.paths[0].route,
+    gs: 0, vx: 0, vy: 0, face: 1,
+    grounded: true, mode: 'run', onPlat: null,
+    sliding: false, charging: false, charge: 0, pip: -1, cut: false,
+    thinT: 0, loop: null, loopA: 0, loopLock: false, dashT: 0
+  };
+}
+
+function stepPlayer(G, dt) {
+  var p = G.player;
+  var input = G.input;
+  if (p.dashT > 0) p.dashT -= dt;
+  if (p.loopLock && p.mode !== 'loop') {
+    /* Cleared once he is clearly past the mouth of the loop. */
+    if (!p.loop || p.mode === 'air') {
+      var clear = true;
+      var loops = (G.world.paths[p.pathIndex] && G.world.paths[p.pathIndex].loops) || [];
+      for (var i = 0; i < loops.length; i++) {
+        if (Math.abs(p.x - loops[i].enterX) < 36) clear = false;
+      }
+      if (clear) p.loopLock = false;
+    }
+  }
+
+  var wantSlide = !!input.slide && p.grounded;
+  if (p.charging) {
+    if (!input.slide) launchDash(G, p);
+    else {
+      p.charge = Math.min(1, p.charge + dt / 0.72);
+      var pip = Math.floor(p.charge * 4);
+      if (pip !== p.pip) { p.pip = pip; blip(420 + pip * 110, 0.07, 'square', 0.045); }
+      if (Math.random() < 0.4) burst(G, p.x, p.y, 1, '#fff', 50);
+    }
+  } else if (wantSlide && input.jumpEdge) {
+    p.charging = true; p.charge = 0; p.pip = -1; p.sliding = true;
+    input.jumpEdge = false;
+    G.tutor.charge = true;
+  }
+  p.sliding = p.grounded && !!input.slide;
+  if (p.sliding && Math.abs(p.gs) > 120) G.tutor.slide = true;
+  if (p.sliding && Math.abs(p.gs) > 200 && Math.random() < 0.5) burst(G, p.x, p.y, 1, '#f4fbff', 70);
+
+  if (p.mode === 'loop') stepLoop(G, dt);
+  else if (p.grounded && !p.onPlat) stepGround(G, dt);
+  else if (p.grounded && p.onPlat) stepOnPlat(G, dt);
+  else stepAir(G, dt);
+
+  if (p.y > G.world.killY) loseLife(G);
+  G.maxX = Math.max(G.maxX, p.x);
+}
+
+function stepOnPlat(G, dt) {
+  var p = G.player;
+  var e = p.onPlat;
+  if (!e || e.fallen > 0) { p.grounded = false; p.onPlat = null; p.mode = 'air'; return; }
+  var input = G.input;
+  if (input.right) { p.gs = Math.min(PHYS.top, (p.gs || 0) + PHYS.accel * dt); p.face = 1; }
+  else if (input.left) { p.gs = Math.max(-PHYS.top, (p.gs || 0) - PHYS.accel * dt); p.face = -1; }
+  else p.gs = approach(p.gs || 0, 0, PHYS.friction * dt);
+  var prevX = e.x, prevY = e.y;
+  /* Platform motion is applied in stepEntities; follow the delta next frame by pinning feet. */
+  p.x += (p.gs || 0) * dt;
+  p.y = e.y;
+  if (p.x < e.x || p.x > e.x + e.w) {
+    p.grounded = false; p.onPlat = null; p.mode = 'air';
+    p.vx = p.gs || 0; p.vy = 0;
+  }
+  if (input.jumpEdge && !p.charging) {
+    input.jumpEdge = false;
+    p.grounded = false; p.onPlat = null; p.mode = 'air';
+    p.vx = p.gs || 0; p.vy = -PHYS.jump; p.cut = true;
+    blip(620, 0.08, 'square', 0.05);
+  }
+  void prevX; void prevY;
+}
+
+/* ============================================================
+   BOT — used to prove every route can be finished
+   ============================================================ */
+function driveBot(G) {
+  var p = G.player;
+  var input = { left: false, right: true, jump: false, jumpEdge: false, slide: false, drop: false };
+  var ents = G.world.entities;
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i];
+    if (e.type !== 'hint') continue;
+    if (e.route !== '*' && e.route !== G.bot) continue;
+    if (p.x < e.x || p.x > e.x2) continue;
+    if (e.action === 'slide') input.slide = true;
+    if (e.action === 'drop') input.drop = true;
+    if (e.action === 'jump' && !e.used) { input.jumpEdge = true; input.jump = true; e.used = true; }
+    if (e.action === 'charge') {
+      input.slide = true;
+      if (!p.charging && !e.tapped) { input.jumpEdge = true; e.tapped = true; }
+      if (p.charge > 0.84) input.slide = false;
+    }
+  }
+  var path = p.grounded ? G.world.paths[p.pathIndex] : null;
+  if (p.grounded && !p.onPlat) {
+    var groundNow = samplePath(G.world.paths[p.pathIndex], p.s);
+    if (groundNow && groundNow.ty < -0.06) input.slide = false;
+  }
+  if (path && path.gap && !input.drop && p.grounded && path.length - p.s < 46) {
+    input.jumpEdge = true; input.jump = true;
+  }
+  if (!input.drop && dangerNear(G) && p.grounded && !(path && path.gap && path.length - p.s < 80)) {
+    input.jumpEdge = true; input.jump = true;
+  }
+  /* If he is wedged, hop. */
+  if (!G.stuck) G.stuck = { x: p.x, t: G.time };
+  if (p.x > G.stuck.x + 20) { G.stuck.x = p.x; G.stuck.t = G.time; }
+  else if (G.time - G.stuck.t > 1.15 && p.grounded && !input.drop) input.jumpEdge = true;
+
+  G.input.left = input.left;
+  G.input.right = input.right;
+  G.input.slide = input.slide;
+  G.input.jump = input.jump;
+  G.input.drop = input.drop;
+  if (input.jumpEdge) G.input.jumpEdge = true;
+}
+
+function dangerNear(G) {
+  var p = G.player;
+  var ents = G.world.entities;
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i];
+    var ahead = e.x - p.x;
+    if (ahead < 8 || ahead > 54) continue;
+    if (Math.abs((e.y || 0) - p.y) > 36 && e.type !== 'spike') continue;
+    if (e.type === 'spike' || e.type === 'crab' || e.type === 'snowball' || e.type === 'bob' || e.type === 'icicle') return true;
+  }
+  return false;
+}
+
+function stepGame(G, dt) {
+  if (G.screen !== 'play' && G.screen !== 'pause') return;
+  if (G.screen === 'pause' || G.won) return;
+  if (G.bot) driveBot(G);
+  G.time += dt;
+  if (G.invuln > 0) G.invuln -= dt;
+  stepPlayer(G, dt);
+  stepEntities(G, dt);
+  stepParts(G, dt);
+  if (G.player.sliding && Math.abs(G.player.gs) > 80) { /* tutor slide already set */ }
+  G.input.jumpEdge = false;
+}
+
+/* ============================================================
+   A RUN
+   ============================================================ */
+function newRun(zoneId, bot) {
+  var world = cloneWorld(WORLDS[zoneId]);
+  var q = samplePath(world.paths[0], 0);
+  var G = {
+    screen: 'play',
+    zoneId: zoneId,
+    world: world,
+    player: freshPlayer(world),
+    parts: [],
+    time: 0,
+    held: 0,
+    unique: 0,
+    lives: 3,
+    deaths: 0,
+    invuln: 0,
+    maxX: 0,
+    visited: { main: true },
+    checkpoint: { x: q.x, y: q.y, s: 0, pi: 0 },
+    tutor: { slide: false, charge: false, dash: false },
+    bot: bot || null,
+    won: false,
+    input: { left: false, right: false, jump: false, jumpEdge: false, slide: false, drop: false },
+    cam: { x: 0, y: 0 },
+    stuck: null
+  };
+  return G;
+}
+
+function simulate(zoneId, route) {
+  var G = newRun(zoneId, route);
+  var guard = 0;
+  while (!G.won && G.screen === 'play' && G.time < 210 && guard < 60 * 210) {
+    stepGame(G, 1 / 60);
+    guard++;
+  }
+  var denom = 0;
+  for (var i = 0; i < G.world.entities.length; i++) {
+    var e = G.world.entities[i];
+    if (e.type === 'crystal' && !e.loose && (e.route === 'main' || G.visited[e.route])) denom++;
+  }
+  return {
+    zone: ZONES[zoneId].name,
+    zoneId: zoneId,
+    route: route,
+    time: Math.round(G.time * 100) / 100,
+    complete: !!G.won,
+    deaths: G.deaths,
+    visited: Object.keys(G.visited),
+    unique: G.unique,
+    denom: denom,
+    x: Math.round(G.player.x),
+    endX: Math.round(G.world.endX)
+  };
+}
+
+function simulateAll() {
+  var routes = ['high', 'mid', 'low'];
+  var out = [];
+  for (var z = 0; z < 3; z++) for (var r = 0; r < 3; r++) out.push(simulate(z, routes[r]));
+  return out;
+}
+
+/* ============================================================
+   DRAW
+   ============================================================ */
+function palette(id) { return ZONES[id]; }
+
+function drawWorld(ctx, G, w, h) {
+  var cam = G.cam;
+  var zone = palette(G.zoneId);
+  var sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, zone.sky[0]);
+  sky.addColorStop(0.55, zone.sky[1]);
+  sky.addColorStop(1, zone.sky[2]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  if (G.zoneId === 2) drawAurora(ctx, w, h, G.time);
+  else if (G.zoneId === 1) drawCaveGlow(ctx, w, h, cam);
+  else drawIceHills(ctx, w, h, cam);
+
+  /* Ambient snow. */
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  for (var i = 0; i < 28; i++) {
+    var sx = (i * 97 + G.time * (12 + (i % 5) * 4)) % (w + 20) - 10;
+    var sy = (i * 53 + G.time * (18 + (i % 3) * 6)) % (h + 20) - 10;
+    ctx.fillRect(sx, sy, (i % 3) + 1, (i % 3) + 1);
+  }
+
+  ctx.save();
+  ctx.translate(-cam.x, -cam.y);
+  drawPaths(ctx, G);
+  drawEntities(ctx, G);
+  drawPlayer(ctx, G);
+  ctx.restore();
+}
+
+function drawAurora(ctx, w, h, t) {
+  var cols = ['#86efac', '#67e8f9', '#f0abfc', '#fde68a'];
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  for (var i = 0; i < 4; i++) {
+    ctx.strokeStyle = cols[i];
+    ctx.beginPath();
+    for (var x = 0; x <= w; x += 10) {
+      var y = h * 0.22 + Math.sin(x * 0.012 + t * 0.7 + i * 1.3) * 26 + i * 18;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCaveGlow(ctx, w, h, cam) {
+  for (var i = 0; i < 6; i++) {
+    var x = ((i * 180 - cam.x * 0.25) % (w + 160)) - 40;
+    if (x < -40) x += w + 160;
+    ctx.fillStyle = i % 2 ? 'rgba(240,171,252,0.18)' : 'rgba(125,211,252,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(x, h * 0.2);
+    ctx.lineTo(x + 18, h * 0.42);
+    ctx.lineTo(x - 18, h * 0.42);
+    ctx.fill();
+  }
+}
+
+function drawIceHills(ctx, w, h, cam) {
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (var i = 0; i < 5; i++) {
+    var x = ((i * 220 - cam.x * 0.3) % (w + 200)) - 60;
+    if (x < -60) x += w + 200;
+    ctx.beginPath();
+    ctx.moveTo(x, h * 0.72);
+    ctx.lineTo(x + 70, h * 0.48);
+    ctx.lineTo(x + 150, h * 0.72);
+    ctx.fill();
+  }
+}
+
+function drawPaths(ctx, G) {
+  var zone = palette(G.zoneId);
+  var paths = G.world.paths;
+  for (var i = 0; i < paths.length; i++) {
+    var segs = paths[i].segs;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = zone.ground;
+    ctx.lineWidth = 16;
+    strokeSegs(ctx, segs);
+    ctx.strokeStyle = zone.ice;
+    ctx.lineWidth = 4;
+    strokeSegs(ctx, segs);
+  }
+}
+
+function strokeSegs(ctx, segs) {
+  ctx.beginPath();
+  for (var i = 0; i < segs.length; i++) {
+    var s = segs[i];
+    if (s.broken) continue;
+    ctx.moveTo(s.a.x, s.a.y);
+    ctx.lineTo(s.b.x, s.b.y);
+  }
+  ctx.stroke();
+}
+
+function drawEntities(ctx, G) {
+  var list = G.world.entities;
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i];
+    if (e.type === 'crystal' && !e.got) {
+      ctx.fillStyle = 'hsl(' + e.hue + ', 75%, 62%)';
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y - 7); ctx.lineTo(e.x + 5, e.y); ctx.lineTo(e.x, e.y + 7); ctx.lineTo(e.x - 5, e.y);
+      ctx.fill();
+    } else if (e.type === 'heart' && !e.got) {
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(e.x - 4, e.y - 3, 8, 7);
+      ctx.fillRect(e.x - 6, e.y - 5, 4, 4);
+      ctx.fillRect(e.x + 2, e.y - 5, 4, 4);
+    } else if (e.type === 'flag') {
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(e.x, e.y - 36, 3, 36);
+      ctx.fillStyle = e.got ? '#86efac' : '#22c55e';
+      ctx.beginPath();
+      ctx.moveTo(e.x + 3, e.y - 34);
+      ctx.lineTo(e.x + 22, e.y - 26);
+      ctx.lineTo(e.x + 3, e.y - 18);
+      ctx.fill();
+    } else if (e.type === 'sign') drawSign(ctx, e);
+    else if (e.type === 'spike') {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(e.x - 8, e.y); ctx.lineTo(e.x, e.y - 16); ctx.lineTo(e.x + 8, e.y);
+      ctx.fill();
+    } else if (e.type === 'icicle') {
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(e.x - 5, e.y); ctx.lineTo(e.x + 5, e.y); ctx.lineTo(e.x, e.y + 16);
+      ctx.fill();
+    } else if (e.type === 'snowball') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(e.x, e.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(e.x - 2, e.y - 2, 2, 2);
+    } else if (e.type === 'bob') {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(e.x - 12, e.y - 12, 24, 24);
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.moveTo(e.x - 12, e.y - 12); ctx.lineTo(e.x - 6, e.y - 20); ctx.lineTo(e.x, e.y - 12); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(e.x, e.y - 12); ctx.lineTo(e.x + 6, e.y - 20); ctx.lineTo(e.x + 12, e.y - 12); ctx.fill();
+    } else if (e.type === 'crab') drawCrab(ctx, e);
+    else if (e.type === 'spring') {
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(e.x - 8, e.y); ctx.lineTo(e.x - 4, e.y - 8); ctx.lineTo(e.x, e.y); ctx.lineTo(e.x + 4, e.y - 8); ctx.lineTo(e.x + 8, e.y); ctx.stroke();
+    } else if (e.type === 'bounce') {
+      ctx.fillStyle = '#f0abfc';
+      ctx.fillRect(e.x - 12, e.y - 8, 24, 8);
+    } else if (e.type === 'boost') {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(e.x, e.y - 6, e.w, 6);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(e.x + 10, e.y - 5, 8, 4);
+    } else if (e.type === 'plat') {
+      ctx.fillStyle = e.crumble ? '#94a3b8' : '#e2e8f0';
+      ctx.fillRect(e.x, e.y, e.w, e.h);
+    } else if (e.type === 'current') {
+      ctx.fillStyle = 'rgba(56,189,248,0.28)';
+      ctx.fillRect(e.x, e.y, e.w, e.h);
+    } else if (e.type === 'wind') {
+      ctx.strokeStyle = 'rgba(134,239,172,0.45)';
+      ctx.lineWidth = 2;
+      for (var k = 0; k < 4; k++) {
+        ctx.beginPath();
+        ctx.moveTo(e.x + 10 + k * 18, e.y + e.h);
+        ctx.lineTo(e.x + 10 + k * 18, e.y + 8);
+        ctx.stroke();
+      }
+    } else if (e.type === 'beacon') {
+      var glow = 0.45 + Math.sin(G.time * 3) * 0.2;
+      ctx.fillStyle = 'rgba(253,230,138,' + glow + ')';
+      ctx.beginPath(); ctx.arc(e.x, e.y - 46, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(e.x - 6, e.y - 58, 12, 28);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(e.x - 10, e.y - 18, 20, 18);
+    } else if (e.type === 'loop') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(e.cx, e.cy, e.r, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  var parts = G.parts;
+  for (var n = 0; n < parts.length; n++) {
+    var pt = parts[n];
+    ctx.globalAlpha = 1 - pt.age / pt.life;
+    ctx.fillStyle = pt.colour;
+    ctx.fillRect(pt.x, pt.y, pt.r, pt.r);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawSign(ctx, e) {
+  ctx.fillStyle = '#6b3e26';
+  ctx.fillRect(e.x - 3, e.y - 46, 6, 46);
+  ctx.font = 'bold 13px Verdana, sans-serif';
+  var tw = ctx.measureText(e.text).width + 16;
+  ctx.fillStyle = '#e7cba0';
+  ctx.fillRect(e.x - tw / 2, e.y - 64, tw, 20);
+  ctx.fillStyle = '#2a160c';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(e.text, e.x, e.y - 54);
+  ctx.fillStyle = '#9a3412';
+  ctx.beginPath();
+  if (e.arrow < 0) { ctx.moveTo(e.x, e.y - 78); ctx.lineTo(e.x - 7, e.y - 66); ctx.lineTo(e.x + 7, e.y - 66); }
+  else if (e.arrow > 0) { ctx.moveTo(e.x, e.y - 34); ctx.lineTo(e.x - 7, e.y - 46); ctx.lineTo(e.x + 7, e.y - 46); }
+  else { ctx.moveTo(e.x + tw / 2 + 8, e.y - 54); ctx.lineTo(e.x + tw / 2 - 4, e.y - 61); ctx.lineTo(e.x + tw / 2 - 4, e.y - 47); }
+  ctx.fill();
+}
+
+function drawCrab(ctx, e) {
+  if (e.kind === 'bulwark') {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(e.x + 4, e.y - 10, 8, 16);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(e.x - 10, e.y - 8, 16, 12);
+  } else if (e.kind === 'hopper') {
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(e.x - 7, e.y - 14, 14, 12);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(e.x - 4, e.y - 10, 2, 2);
+    ctx.fillRect(e.x + 2, e.y - 10, 2, 2);
+  } else {
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(e.x - 10, e.y - 8, 20, 10);
+    ctx.fillStyle = '#fecaca';
+    ctx.fillRect(e.x - 14, e.y - 6, 4, 6);
+    ctx.fillRect(e.x + 10, e.y - 6, 4, 6);
+  }
+}
+
+function drawPlayer(ctx, G) {
+  var p = G.player;
+  if (G.invuln > 0 && Math.floor(G.time * 16) % 2 === 0) return;
+  var ang = 0;
+  if (p.mode === 'loop' && p.loop) ang = p.loopA;
+  else if (p.grounded && !p.onPlat) {
+    var q = samplePath(G.world.paths[p.pathIndex], p.s);
+    if (q) ang = Math.atan2(q.ty, q.tx);
+  }
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(ang);
+  if (Math.abs(p.gs) > 460 || Math.abs(p.vx) > 460) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2;
+    for (var i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-18 - i * 8, -18 - i * 3);
+      ctx.lineTo(-32 - i * 10, -18 - i * 3);
+      ctx.stroke();
+    }
+  }
+  ctx.scale(2, 2);
+  if (p.sliding || p.charging) {
+    ctx.fillStyle = '#1b2744';
+    ctx.fillRect(-9, -8, 18, 8);
+    ctx.fillStyle = '#f7fbff';
+    ctx.fillRect(-4, -6, 8, 4);
+    ctx.fillStyle = '#f08a2c';
+    ctx.fillRect(7, -5, 4, 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(3, -7, 2, 2);
+  } else {
+    ctx.fillStyle = '#e07020';
+    ctx.fillRect(-7, -2, 4, 2);
+    ctx.fillRect(2, -2, 4, 2);
+    ctx.fillStyle = '#1b2744';
+    ctx.fillRect(-7, -16, 14, 14);
+    ctx.fillStyle = '#f7fbff';
+    ctx.fillRect(-3, -12, 8, 8);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(2, -14, 2, 2);
+    ctx.fillStyle = '#142033';
+    ctx.fillRect(3, -14, 1, 1);
+    ctx.fillStyle = '#f08a2c';
+    ctx.fillRect(6, -11, 4, 2);
+  }
+  ctx.restore();
+
+  if (p.charging) {
+    ctx.save();
+    ctx.translate(p.x, p.y - 18);
+    ctx.strokeStyle = 'rgba(255,229,138,0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20 + p.charge * 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, p.charge));
+    ctx.stroke();
+    for (var k = 0; k < 4; k++) {
+      var a = -Math.PI / 2 + k * (Math.PI / 2);
+      ctx.fillStyle = p.charge >= (k + 1) / 4 ? '#ffe58a' : 'rgba(255,255,255,0.3)';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 32, Math.sin(a) * 32, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+/* ============================================================
+   UI — every menu is laid out from the real viewport
+   ============================================================ */
+function readSafe() {
+  var s = getComputedStyle(document.getElementById('safe'));
+  function n(v) { var x = parseFloat(v); return isFinite(x) ? x : 0; }
+  return {
+    t: Math.max(12, n(s.paddingTop)),
+    r: Math.max(12, n(s.paddingRight)),
+    b: Math.max(12, n(s.paddingBottom)),
+    l: Math.max(12, n(s.paddingLeft))
+  };
+}
+function viewSize() {
+  var vv = window.visualViewport;
+  return { w: vv ? vv.width : window.innerWidth, h: vv ? vv.height : window.innerHeight };
+}
+
+function button(id, x, y, w, h, label, primary) {
+  return { id: id, x: x, y: y, w: w, h: h, label: label, primary: !!primary };
+}
+
+function buildUI(screen, w, h, safe) {
+  var buttons = [];
+  var wide = w >= h;
+  var btnW = Math.min(300, w - safe.l - safe.r - 8);
+  var btnH = h < 360 ? 56 : 72;
+  if (screen === 'title') {
+    var py = wide ? (h - btnH) / 2 : h * 0.58;
+    py = clamp(py, safe.t + 120, h - safe.b - btnH - 8);
+    var px = wide ? w - safe.r - btnW - 8 : (w - btnW) / 2;
+    buttons.push(button('play', px, py, btnW, btnH, 'PLAY', true));
+    buttons.push(button('mute', w - safe.r - 52, safe.t, 48, 44, muted ? 'OFF' : 'SFX', false));
+  } else if (screen === 'zones') {
+    var labels = ['Ice Shelf', 'Crystal Caves', 'Aurora Summit'];
+    if (wide) {
+      var gap = 12;
+      var bw = Math.min(220, (w - safe.l - safe.r - gap * 2) / 3);
+      var bh = Math.min(88, h - safe.t - safe.b - 70);
+      var total = bw * 3 + gap * 2;
+      var x0 = (w - total) / 2;
+      var y0 = (h - bh) / 2;
+      for (var i = 0; i < 3; i++) buttons.push(button('zone' + i, x0 + i * (bw + gap), y0, bw, bh, labels[i], true));
+    } else {
+      var bh2 = h < 700 ? 64 : 76;
+      var gap2 = 14;
+      var block = bh2 * 3 + gap2 * 2;
+      var y1 = clamp((h - block) / 2, safe.t + 70, h - safe.b - block);
+      for (var j = 0; j < 3; j++) buttons.push(button('zone' + j, (w - btnW) / 2, y1 + j * (bh2 + gap2), btnW, bh2, labels[j], true));
+    }
+    buttons.push(button('back', safe.l, safe.t, 88, 40, 'BACK', false));
+  } else if (screen === 'pause' || screen === 'complete' || screen === 'over' || screen === 'end') {
+    var primary = screen === 'pause' ? 'RESUME' : screen === 'complete' ? (G.zoneId < 2 ? 'NEXT ZONE' : 'THE AURORA') : screen === 'over' ? 'TRY AGAIN' : 'TITLE';
+    var secondary = screen === 'pause' ? 'QUIT' : screen === 'end' ? '' : 'ZONE SELECT';
+    var bh3 = h < 360 ? 52 : 64;
+    var yb = h - safe.b - bh3 - 8;
+    if (wide && secondary) {
+      var half = Math.min(220, (w - safe.l - safe.r - 16) / 2);
+      buttons.push(button('primary', w / 2 - half - 6, yb, half, bh3, primary, true));
+      buttons.push(button('secondary', w / 2 + 6, yb, half, bh3, secondary, false));
+    } else {
+      buttons.push(button('primary', (w - btnW) / 2, yb, btnW, bh3, primary, true));
+      if (secondary) buttons.push(button('secondary', (w - Math.min(220, btnW)) / 2, yb - bh3 - 10, Math.min(220, btnW), 46, secondary, false));
+    }
+  } else if (screen === 'play') {
+    var bsz = h < 360 ? 54 : 66;
+    var by = h - safe.b - bsz;
+    buttons.push(button('left', safe.l, by, bsz, bsz, '◀', false));
+    buttons.push(button('right', safe.l + bsz + 8, by, bsz, bsz, '▶', false));
+    buttons.push(button('slide', w - safe.r - bsz, by, bsz, bsz, 'SLIDE', false));
+    buttons.push(button('jump', w - safe.r - bsz * 2 - 8, by, bsz, bsz, 'JUMP', true));
+    buttons.push(button('pause', safe.l, safe.t, 48, 40, 'II', false));
+    buttons.push(button('mute', w - safe.r - 48, safe.t, 48, 40, muted ? 'OFF' : 'SFX', false));
+  }
+  return { buttons: buttons };
+}
+
+function drawButton(ctx, b) {
+  ctx.fillStyle = b.primary ? '#f4fbff' : 'rgba(8,20,32,0.72)';
+  ctx.strokeStyle = b.primary ? '#083044' : '#e7f4fb';
+  ctx.lineWidth = b.primary ? 4 : 2;
+  roundRect(ctx, b.x, b.y, b.w, b.h, 12);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = b.primary ? '#083044' : '#f4fbff';
+  ctx.font = 'bold ' + (b.h > 60 ? 22 : 14) + 'px Verdana, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawHUD(ctx, G, w, h, safe) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold ' + (w < 360 ? 22 : 30) + 'px Verdana, sans-serif';
+  ctx.fillText(fmtTime(G.time), w / 2, safe.t);
+  var prog = clamp(G.maxX / Math.max(1, G.world.endX), 0, 1);
+  var bw = Math.min(220, w * 0.42);
+  var bx = (w - bw) / 2;
+  var by = safe.t + (w < 360 ? 26 : 34);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(bx, by, bw, 8);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(bx, by, bw * prog, 8);
+  var routeName = G.player.route === 'high' ? 'HIGH ROUTE' : G.player.route === 'mid' ? 'MID ROUTE' : G.player.route === 'low' ? 'LOW ROUTE' : 'MAIN PATH';
+  ctx.font = 'bold 12px Verdana, sans-serif';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(routeName, w / 2, by + 12);
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 13px Verdana, sans-serif';
+  ctx.fillText('◆ ' + G.held, safe.l + 58, safe.t + 2);
+  ctx.fillText('♥ ' + G.lives, safe.l + 58, safe.t + 18);
+
+  if (G.zoneId === 0) {
+    if (!G.tutor.slide) prompt(ctx, w, safe, 'Hold SLIDE downhill to gain speed!');
+    else if (!G.tutor.charge) prompt(ctx, w, safe, 'Tap JUMP while you slide to charge.');
+    else if (!G.tutor.dash) prompt(ctx, w, safe, 'Release SLIDE to launch!');
+  }
+}
+
+function prompt(ctx, w, safe, text) {
+  ctx.font = 'bold 14px Verdana, sans-serif';
+  var tw = Math.min(w - 24, ctx.measureText(text).width + 24);
+  ctx.fillStyle = 'rgba(8,20,32,0.78)';
+  roundRect(ctx, (w - tw) / 2, safe.t + 64, tw, 32, 8);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, safe.t + 80);
+}
+
+function drawMenus(ctx, G, w, h, safe, ui) {
+  if (G.screen === 'play') return;
+  if (G.screen !== 'title' && G.screen !== 'zones') {
+    ctx.fillStyle = 'rgba(4,10,18,0.55)';
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (G.screen === 'title') {
+    var stacked = h >= w;
+    var cx = stacked ? w / 2 : w * 0.3;
+    var ty = stacked ? h * 0.16 : h * 0.2;
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold ' + (w < 360 ? 28 : h < 400 ? 32 : 46) + 'px Verdana, sans-serif';
+    ctx.fillText('PEBBLE', cx, ty);
+    ctx.font = 'bold ' + (h < 400 ? 14 : 18) + 'px Verdana, sans-serif';
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillText('THE PENGUIN', cx, ty + (h < 400 ? 26 : 36));
+    ctx.font = '13px Verdana, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('Relight the aurora beacons', cx, ty + (h < 400 ? 48 : 62));
+    /* Penguin sits below the title, clear of the words and of PLAY. */
+    ctx.save();
+    ctx.translate(cx, ty + (stacked ? 148 : 108));
+    ctx.scale(3, 3);
+    ctx.fillStyle = '#1b2744'; ctx.fillRect(-7, -16, 14, 14);
+    ctx.fillStyle = '#f7fbff'; ctx.fillRect(-3, -12, 8, 8);
+    ctx.fillStyle = '#f08a2c'; ctx.fillRect(6, -11, 4, 2);
+    ctx.fillStyle = '#fff'; ctx.fillRect(2, -14, 2, 2);
+    ctx.restore();
+  } else if (G.screen === 'zones') {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 22px Verdana, sans-serif';
+    ctx.fillText('Choose a zone', w / 2, safe.t + 28);
+  } else {
+    var title = G.screen === 'pause' ? 'Paused' : G.screen === 'complete' ? 'Level complete' : G.screen === 'over' ? 'Game over' : 'The long night lifts';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold ' + (h < 360 ? 20 : 28) + 'px Verdana, sans-serif';
+    var top = h < w ? safe.t + 36 : h * 0.22;
+    ctx.fillText(title, w / 2, top);
+    ctx.font = '15px Verdana, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    if (G.screen === 'pause' || G.screen === 'complete') {
+      var routeName = G.player.route === 'high' ? 'High route' : G.player.route === 'mid' ? 'Mid route' : G.player.route === 'low' ? 'Low route' : 'Main path';
+      var denom = routeDenom(G);
+      var pct = Math.round(100 * G.unique / Math.max(1, denom));
+      var prog = Math.round(100 * clamp(G.maxX / Math.max(1, G.world.endX), 0, 1));
+      var lines = G.screen === 'pause'
+        ? ['Time ' + fmtTime(G.time), routeName, 'Progress ' + prog + '%', 'Crystals ' + G.held]
+        : ['Time ' + fmtTime(G.time), 'Crystals ' + G.unique, 'Complete ' + pct + '%'];
+      for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], w / 2, top + 36 + i * 22);
+    } else if (G.screen === 'end') {
+      wrapText(ctx, 'Pebble reaches the last beacon. The aurora burns bright over the ice once more.', w / 2, top + 40, Math.min(420, w - 40), 20);
+    } else {
+      ctx.fillText('The beacons are still dark.', w / 2, top + 40);
+    }
+  }
+  for (var b = 0; b < ui.buttons.length; b++) drawButton(ctx, ui.buttons[b]);
+}
+
+function routeDenom(G) {
+  var n = 0;
+  var ents = G.world.entities;
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i];
+    if (e.type === 'crystal' && !e.loose && (e.route === 'main' || G.visited[e.route])) n++;
+  }
+  return n;
+}
+
+function wrapText(ctx, text, x, y, maxW, lh) {
+  var words = text.split(' ');
+  var line = '';
+  for (var i = 0; i < words.length; i++) {
+    var test = line ? line + ' ' + words[i] : words[i];
+    if (ctx.measureText(test).width > maxW) { ctx.fillText(line, x, y); line = words[i]; y += lh; }
+    else line = test;
+  }
+  ctx.fillText(line, x, y);
+}
+
+function updateCamera(G, w, h, dt) {
+  var p = G.player;
+  var look = clamp((p.grounded ? p.gs : p.vx) / PHYS.max, -1, 1) * Math.min(90, w * 0.12);
+  var tx = p.x + look - w * 0.38;
+  var ty = p.y - h * 0.62;
+  var k = 1 - Math.exp(-8 * dt);
+  if (!G.cam.ready) { G.cam.x = tx; G.cam.y = ty; G.cam.ready = true; }
+  else { G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k; }
+}
+
+/* ============================================================
+   SCREENS AND INPUT
+   ============================================================ */
+var G = null;
+var ui = { buttons: [] };
+var pointers = new Map();
+
+function goTitle() {
+  G = {
+    screen: 'title', zoneId: 0, world: null, player: null, parts: [],
+    time: 0, held: 0, unique: 0, lives: 3, deaths: 0, invuln: 0, maxX: 0,
+    visited: {}, checkpoint: null, tutor: { slide: false, charge: false, dash: false },
+    bot: null, won: false,
+    input: { left: false, right: false, jump: false, jumpEdge: false, slide: false },
+    cam: { x: 0, y: 0 }
+  };
+}
+
+function startZone(id) {
+  var run = newRun(id, null);
+  run.screen = 'play';
+  G = run;
+  ensureAudio();
+}
+
+function activate(id) {
+  ensureAudio();
+  if (id === 'play') { blip(660, 0.08, 'square', 0.05); G.screen = 'zones'; }
+  else if (id === 'back') G.screen = 'title';
+  else if (id === 'mute') { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.18; }
+  else if (id === 'zone0') startZone(0);
+  else if (id === 'zone1') startZone(1);
+  else if (id === 'zone2') startZone(2);
+  else if (id === 'pause') { if (G.screen === 'play') G.screen = 'pause'; }
+  else if (id === 'primary') {
+    if (G.screen === 'pause') G.screen = 'play';
+    else if (G.screen === 'complete') {
+      if (G.zoneId < 2) startZone(G.zoneId + 1);
+      else G.screen = 'end';
+    } else if (G.screen === 'over') startZone(G.zoneId);
+    else goTitle();
+  } else if (id === 'secondary') {
+    if (G.screen === 'pause' || G.screen === 'complete' || G.screen === 'over') G.screen = 'zones';
+  } else if (id === 'jump') { G.input.jump = true; G.input.jumpEdge = true; }
+  else if (id === 'slide') G.input.slide = true;
+  else if (id === 'left') G.input.left = true;
+  else if (id === 'right') G.input.right = true;
+}
+
+function release(id) {
+  if (id === 'jump') G.input.jump = false;
+  else if (id === 'slide') G.input.slide = false;
+  else if (id === 'left') G.input.left = false;
+  else if (id === 'right') G.input.right = false;
+}
+
+function pointerPos(e) {
+  var r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (canvas.clientWidth / r.width), y: (e.clientY - r.top) * (canvas.clientHeight / r.height) };
+}
+
+function hit(x, y) {
+  var list = ui.buttons;
+  for (var i = list.length - 1; i >= 0; i--) {
+    var b = list[i];
+    if (x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h) return b;
+  }
+  return null;
+}
+
+var canvas = document.getElementById('c');
+canvas.addEventListener('pointerdown', function (e) {
+  var p = pointerPos(e);
+  var b = hit(p.x, p.y);
+  if (!b) return;
+  pointers.set(e.pointerId, b.id);
+  activate(b.id);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+});
+function pointerEnd(e) {
+  var id = pointers.get(e.pointerId);
+  pointers.delete(e.pointerId);
+  if (id) release(id);
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+document.addEventListener('keydown', function (e) {
+  var k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA') { G.input.left = true; e.preventDefault(); }
+  else if (k === 'ArrowRight' || k === 'KeyD') { G.input.right = true; e.preventDefault(); }
+  else if (k === 'Space' || k === 'KeyW' || k === 'ArrowUp') {
+    if (!e.repeat) G.input.jumpEdge = true;
+    G.input.jump = true; e.preventDefault();
+  } else if (k === 'KeyS' || k === 'ArrowDown') { G.input.slide = true; e.preventDefault(); }
+  else if (k === 'Escape' || k === 'KeyP') {
+    if (G.screen === 'play') G.screen = 'pause';
+    else if (G.screen === 'pause') G.screen = 'play';
+  } else if (k === 'KeyM') activate('mute');
+  else if (k === 'Enter' && G.screen === 'title') activate('play');
+});
+document.addEventListener('keyup', function (e) {
+  var k = e.code;
+  if (k === 'ArrowLeft' || k === 'KeyA') G.input.left = false;
+  else if (k === 'ArrowRight' || k === 'KeyD') G.input.right = false;
+  else if (k === 'Space' || k === 'KeyW' || k === 'ArrowUp') G.input.jump = false;
+  else if (k === 'KeyS' || k === 'ArrowDown') G.input.slide = false;
+});
+
+/* ============================================================
+   MAIN LOOP — fixed 60 Hz step, drawing at the display rate
+   ============================================================ */
+var acc = 0, last = 0;
+function frame(now) {
+  if (!last) last = now;
+  var dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  var size = viewSize();
+  var safe = readSafe();
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.floor(size.w * dpr) || canvas.height !== Math.floor(size.h * dpr)) {
+    canvas.width = Math.floor(size.w * dpr);
+    canvas.height = Math.floor(size.h * dpr);
+  }
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ui = buildUI(G.screen, size.w, size.h, safe);
+  var musicId = G.screen === 'play' || G.screen === 'pause' ? G.zoneId : 'title';
+  if (G.screen === 'play' && !G.freeze) {
+    acc += dt;
+    var steps = 0;
+    while (acc >= 1 / 60 && steps < 5) {
+      stepGame(G, 1 / 60);
+      acc -= 1 / 60;
+      steps++;
+    }
+  }
+  if ((G.screen === 'play' || G.screen === 'pause') && G.world) {
+    if (G.screen === 'play') updateCamera(G, size.w, size.h, dt);
+    drawWorld(ctx, G, size.w, size.h);
+    drawHUD(ctx, G, size.w, size.h, safe);
+  } else {
+    var sky = ctx.createLinearGradient(0, 0, 0, size.h);
+    sky.addColorStop(0, '#07131c');
+    sky.addColorStop(1, '#1a6f8a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, size.w, size.h);
+    if (G.screen === 'title' || G.screen === 'end') drawAurora(ctx, size.w, size.h, now / 1000);
+  }
+  if (G.screen !== 'play') drawMenus(ctx, G, size.w, size.h, safe, ui);
+  else for (var i = 0; i < ui.buttons.length; i++) drawButton(ctx, ui.buttons[i]);
+  stepMusic(dt, musicId);
+  requestAnimationFrame(frame);
+}
+
+function layoutAudit(w, h) {
+  var safe = { t: 12, r: 12, b: 12, l: 12 };
+  var screens = ['title', 'zones', 'pause', 'complete', 'over', 'end', 'play'];
+  var problems = [];
+  if (!G) goTitle();
+  for (var i = 0; i < screens.length; i++) {
+    var ui2 = buildUI(screens[i], w, h, safe);
+    for (var b = 0; b < ui2.buttons.length; b++) {
+      var btn = ui2.buttons[b];
+      if (btn.x < safe.l - 1 || btn.y < safe.t - 1 || btn.x + btn.w > w - safe.r + 1 || btn.y + btn.h > h - safe.b + 1) {
+        problems.push(screens[i] + ' ' + btn.id);
+      }
+      if (btn.primary && (btn.w < 48 || btn.h < 44)) problems.push('small ' + screens[i] + ' ' + btn.id);
+    }
+  }
+  return problems;
+}
+
+function pose(zone, mode) {
+  var run = newRun(zone, null);
+  var scenic = run.world.scenic;
+  var best = null;
+  for (var i = 0; i < run.world.paths.length; i++) {
+    var path = run.world.paths[i];
+    for (var s = 0; s < path.length; s += 50) {
+      var q = samplePath(path, s);
+      if (!q) continue;
+      var d = Math.hypot(q.x - scenic.x, q.y - scenic.y);
+      if (!best || d < best.d) best = { d: d, i: i, s: s, q: q };
+    }
+  }
+  if (best) {
+    run.player.pathIndex = best.i;
+    run.player.s = best.s;
+    run.player.x = best.q.x;
+    run.player.y = best.q.y;
+    run.player.route = run.world.paths[best.i].route;
+    run.player.gs = 480;
+    run.maxX = best.q.x;
+  }
+  if (mode === 'charge') {
+    run.player.charging = true;
+    run.player.charge = 0.78;
+    run.player.sliding = true;
+    run.player.gs = 460;
+    run.input.slide = true;
+  }
+  run.freeze = true;
+  run.cam.ready = false;
+  G = run;
+}
+
+window.PEBBLE = {
+  simulateAll: simulateAll,
+  simulate: simulate,
+  layoutAudit: layoutAudit,
+  startZone: startZone,
+  newRun: newRun,
+  stepGame: stepGame,
+  pose: pose,
+  get G() { return G; },
+  setMute: function (v) { muted = v; }
+};
+
+goTitle();
+if (location.search.indexOf('autotest=1') >= 0) {
+  window.TEST_RESULTS = simulateAll();
+}
+requestAnimationFrame(frame);
+</script>
 </body>
 </html>
