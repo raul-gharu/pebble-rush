@@ -189,7 +189,7 @@ Builder.prototype.roll = function (dx, dy) {
   var steps = Math.max(4, Math.round(len / 110));
   var x0 = this.x, y0 = this.y;
   var ax = dy / len, ay = -dx / len;
-  var amp = Math.min(16, len * 0.008);
+  var amp = Math.min(24, len * 0.018);
   for (var i = 1; i <= steps; i++) {
     var t = i / steps;
     var bow = Math.sin(t * Math.PI) * amp;
@@ -221,6 +221,20 @@ Builder.prototype.crest = function (w, h) {
   }
   this.x = x0 + W;
   this.y = y0;
+};
+
+/* A downhill quarter-pipe: steep at the lip, flat where it lands. */
+Builder.prototype.pipeDown = function (w, h) {
+  var steps = 8;
+  var x0 = this.x, y0 = this.y;
+  var W = w * H, Hh = h * H;
+  for (var i = 1; i <= steps; i++) {
+    var t = i / steps;
+    var eased = Math.sin(t * Math.PI / 2);
+    this.path.pts.push({ x: x0 + W * t, y: y0 + Hh * eased, kind: 'ground' });
+  }
+  this.x = x0 + W;
+  this.y = y0 + Hh;
 };
 
 Builder.prototype.gap = function (w, death) {
@@ -448,21 +462,25 @@ function finishWorld(b) {
 /* ---- Zone layouts. Each route has its own downhill, hazards and crystals. ---- */
 function sharedLessons(B, kind) {
   var names = ['ICE SHELF', 'CRYSTAL CAVES', 'AURORA SUMMIT'];
-  B.flat(36);
+  B.flat(18);
   B.sign(names[kind], 0);
   B.checkpoint();
-  B.sprinkle(6);
+  B.sprinkle(4);
   B.crab('patrol');
-  B.flat(204);
+  B.flat(28);
+  B.pipeDown(72, 22);
+  B.boost();
+  B.loop(50);
+  B.flat(16);
   if (kind === 0) {
     var slide0 = B.x;
-    B.down(620, 150);
+    B.down(500, 124);
     B.sprinkle(18);
     B.markScenic();
     B.hint('*', 'slide', slide0, B.x);
     B.up(150, 70);
     var charge0 = B.x;
-    B.flat(280);
+    B.flat(210);
     B.hint('*', 'charge', charge0, B.x);
     B.gap(150, false);
   } else if (kind === 1) {
@@ -1434,7 +1452,9 @@ function driveBot(G) {
   }
   if (!input.drop && dangerNear(G) && p.grounded && !(path && path.gap && path.length - p.s < 80)) {
     input.jumpEdge = true; input.jump = true;
+    if (spikeRowNear(G)) G.holdJump = 0.1;
   }
+  if (G.holdJump > 0) { G.holdJump -= 1 / 60; input.jump = true; }
   /* If he is wedged, hop. */
   if (!G.stuck) G.stuck = { x: p.x, t: G.time };
   if (p.x > G.stuck.x + 20) { G.stuck.x = p.x; G.stuck.t = G.time; }
@@ -1446,6 +1466,19 @@ function driveBot(G) {
   G.input.jump = input.jump;
   G.input.drop = input.drop;
   if (input.jumpEdge) G.input.jumpEdge = true;
+}
+
+function spikeRowNear(G) {
+  var p = G.player;
+  var n = 0;
+  var ents = G.world.entities;
+  for (var i = 0; i < ents.length; i++) {
+    var e = ents[i];
+    if (e.type !== 'spike') continue;
+    var ahead = e.x - p.x;
+    if (ahead > -10 && ahead < 140 && Math.abs(e.y - p.y) < 48) n++;
+  }
+  return n >= 3;
 }
 
 function dangerNear(G) {
@@ -1738,35 +1771,52 @@ function makeLayer(w, h, paint) {
 }
 
 function mountainRange(g, W, H, base, amp, colour, snow) {
-  g.beginPath();
-  g.moveTo(0, H);
-  g.lineTo(0, base);
-  var x = 0, i = 0, peaks = [];
-  while (x < W + 30) {
-    var width = 54 + ((i * 47) % 78);
-    var height = amp * (0.45 + ((i * 31) % 60) / 100);
-    var valley = base + ((i % 4) - 1) * 6;
-    var px = x + width * 0.5;
+  var x = 0, i = 0;
+  while (x < W + 40) {
+    var width = 46 + ((i * 47) % 64);
+    var height = amp * (0.42 + ((i * 31) % 58) / 100);
+    var valleyL = base + ((i % 3) - 1) * 7;
+    var valleyR = base + (((i + 1) % 3) - 1) * 7;
+    var px = x + width * 0.46;
     var py = base - height;
-    peaks.push({ x: px, y: py });
-    g.lineTo(x + width * 0.25, (valley + py) / 2);
+    var x2 = x + width;
+    g.fillStyle = colour;
+    g.beginPath();
+    g.moveTo(x, valleyL);
     g.lineTo(px, py);
-    g.lineTo(x + width * 0.75, (valley + py) / 2);
-    g.lineTo(x + width, valley);
-    x += width; i++;
-  }
-  g.lineTo(W, H);
-  g.closePath();
-  g.fillStyle = colour;
-  g.fill();
-  g.fillStyle = 'rgba(0,0,0,0.18)';
-  g.fill();
-  if (!snow) return;
-  g.fillStyle = '#f8fafc';
-  for (var k = 0; k < peaks.length; k++) {
-    if (k % 2) continue;
-    g.fillRect(peaks[k].x - 5, peaks[k].y, 10, 3);
-    g.fillRect(peaks[k].x - 2, peaks[k].y - 2, 4, 2);
+    g.lineTo(px, H);
+    g.lineTo(x, H);
+    g.closePath();
+    g.fill();
+    g.fillStyle = colour;
+    g.globalAlpha = 0.72;
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(x2, valleyR);
+    g.lineTo(x2, H);
+    g.lineTo(px, H);
+    g.closePath();
+    g.fill();
+    g.globalAlpha = 0.28;
+    g.fillStyle = '#020617';
+    g.fill();
+    g.globalAlpha = 1;
+    if (snow && i % 2 === 0) {
+      g.fillStyle = '#f8fafc';
+      g.fillRect(px - 6, py, 10, 3);
+      g.fillRect(px - 3, py - 3, 5, 3);
+      g.fillStyle = '#e2e8f0';
+      g.fillRect(px - 1, py + 3, 4, 2);
+    }
+    g.fillStyle = 'rgba(2,6,23,0.45)';
+    for (var dy = 0; dy < 16; dy += 2) {
+      for (var dx = (dy % 4); dx < width; dx += 4) {
+        var yy = Math.max(valleyL, valleyR) - 4 + dy;
+        if (yy > base - 8) g.fillRect(x + dx, yy, 1, 1);
+      }
+    }
+    x += width;
+    i++;
   }
 }
 
@@ -1836,24 +1886,26 @@ function ensureLayers(w, h, zoneId) {
 
 function drawAurora(ctx, w, h, t, amount) {
   if (!amount) return;
-  var cols = ['#4ade80', '#22d3ee', '#e879f9', '#a3e635', '#f472b6', '#38bdf8'];
+  var cols = ['#4ade80', '#22d3ee', '#e879f9', '#86efac', '#f0abfc', '#67e8f9'];
   ctx.save();
-  var reach = h * (0.58 + amount * 0.08);
-  for (var i = 0; i < 8; i++) {
-    ctx.fillStyle = cols[i % cols.length];
-    ctx.globalAlpha = 0.55 * amount + 0.25;
-    ctx.beginPath();
-    var x0 = ((i * 74 + Math.sin(t * 0.6 + i) * 24) % (w + 90)) - 30;
-    ctx.moveTo(x0, 0);
-    var y;
-    for (y = 0; y <= reach; y += 6) {
-      var x = x0 + Math.sin(y * 0.025 + t * 1.3 + i * 0.7) * (10 + (i % 3) * 6);
-      ctx.lineTo(x, y);
+  var reach = h * 0.34;
+  for (var i = 0; i < 9; i++) {
+    var x0 = ((i * 28 + Math.sin(t * 0.45 + i) * 10) % (w + 40)) - 16;
+    var sway = 8 + (i % 3) * 3;
+    for (var y = 0; y < reach; y += 2) {
+      var fade = 1 - y / reach;
+      fade = fade * fade;
+      var x = x0 + Math.sin(y * 0.05 + t * 1.1 + i) * sway * (y / reach);
+      ctx.globalAlpha = (0.22 + 0.28 * fade) * amount;
+      ctx.fillStyle = cols[i % cols.length];
+      var stripes = (y % 4 === 0) ? 5 : 3;
+      ctx.fillRect(x, y, stripes, 2);
+      if ((y + i) % 6 === 0) {
+        ctx.globalAlpha = 0.15 * fade * amount;
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(x + 1, y, 1, 2);
+      }
     }
-    ctx.lineTo(x0 + 10 + (i % 2) * 4, reach);
-    ctx.lineTo(x0 + 10, 0);
-    ctx.closePath();
-    ctx.fill();
   }
   ctx.restore();
 }
@@ -1881,15 +1933,57 @@ function drawWorld(ctx, G, w, h) {
   drawProps(ctx, G, cam, w);
   drawEntities(ctx, G);
   drawPlayer(ctx, G);
+  drawFrontBanks(ctx, G, cam, w);
   ctx.restore();
+  drawZoneLife(ctx, G, w, h);
+}
 
-  if (zone !== 1) {
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    var flakes = zone === 0 ? 18 : 28;
-    for (var i = 0; i < flakes; i++) {
-      var sx = (i * 97 + G.time * (12 + (i % 4) * 4)) % (w + 8);
-      var sy = (i * 53 + G.time * (18 + (i % 3) * 6)) % (h + 8);
+function drawFrontBanks(ctx, G, cam, viewW) {
+  var L = LOOK[G.zoneId];
+  var paths = G.world.paths;
+  for (var i = 0; i < paths.length; i++) {
+    var segs = paths[i].segs;
+    for (var s = 0; s < segs.length; s += 8) {
+      var seg = segs[s];
+      if (!seg || seg.kind === 'looptrack') continue;
+      if (((seg.a.x / 40) | 0) % 3 !== 0) continue;
+      if (seg.b.x < cam.x - 20 || seg.a.x > cam.x + viewW + 20) continue;
+      var x = (seg.a.x + seg.b.x) / 2;
+      var y = (seg.a.y + seg.b.y) / 2;
+      ctx.fillStyle = L.snow;
+      ctx.fillRect(x - 14, y - 8, 22, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 10, y - 10, 12, 2);
+      if (G.zoneId === 1) {
+        ctx.fillStyle = '#c084fc';
+        ctx.fillRect(x + 6, y - 16, 3, 8);
+      }
+    }
+  }
+}
+
+function drawZoneLife(ctx, G, w, h) {
+  var t = G.time;
+  var zone = G.zoneId;
+  if (zone === 2) {
+    ctx.fillStyle = '#f8fafc';
+    for (var i = 0; i < 22; i++) {
+      var sx = (i * 83 + t * (10 + (i % 3) * 6)) % (w + 6);
+      var sy = (i * 47 + t * (16 + (i % 4) * 4)) % (h * 0.7);
       ctx.fillRect(sx | 0, sy | 0, 2, 2);
+    }
+  } else if (zone === 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (var g = 0; g < 10; g++) {
+      var gx = (g * 61 + Math.sin(t * 2 + g) * 6) % w;
+      var gy = h * 0.72 + (g * 17) % Math.floor(h * 0.2);
+      if (Math.sin(t * 5 + g) > 0.2) ctx.fillRect(gx | 0, gy | 0, 2, 1);
+    }
+  } else {
+    ctx.fillStyle = '#e9d5ff';
+    for (var c = 0; c < 8; c++) {
+      if (Math.sin(t * 4 + c * 1.7) < 0.4) continue;
+      ctx.fillRect((c * 73 + 20) % w, (40 + c * 29) % Math.floor(h * 0.45), 2, 2);
     }
   }
 }
@@ -1916,24 +2010,26 @@ function pathRuns(segs, cam, viewW) {
 }
 
 function snowDepth(p) {
-  return 10 + 5 * Math.sin(p.x * 0.03) + 3 * Math.sin(p.x * 0.008 + 1.7);
+  return 12 + 6 * Math.sin(p.x * 0.045) + 3 * Math.sin(p.x * 0.013 + 1.2);
 }
 
 function drawPaths(ctx, G, cam, viewW) {
   var zone = G.zoneId;
-  var tiles = tilesFor(zone);
+  var L = LOOK[zone];
   var paths = G.world.paths;
+  var depth = Math.max(200, (G.cam ? 220 : 200));
   for (var i = 0; i < paths.length; i++) {
     var runs = pathRuns(paths[i].segs, cam, viewW);
     for (var r = 0; r < runs.length; r++) {
       var pts = runs[r];
       if (pts.length < 2) continue;
-      band(ctx, pts, function () { return 36; }, function () { return 78; }, tiles.rock);
-      band(ctx, pts, function () { return 28; }, function () { return 36; }, tiles.band);
-      band(ctx, pts, snowDepth, function () { return 28; }, tiles.ice);
-      band(ctx, pts, function () { return 0; }, snowDepth, tiles.snow);
-      mounds(ctx, pts, LOOK[zone].snow);
-      icicleRow(ctx, pts, LOOK[zone]);
+      band(ctx, pts, function () { return 48; }, function () { return depth; }, L.rock);
+      band(ctx, pts, function () { return 26; }, function () { return 48; }, L.iceDk);
+      band(ctx, pts, snowDepth, function () { return 26; }, L.ice);
+      band(ctx, pts, function () { return 0; }, snowDepth, L.snow);
+      varyBlocks(ctx, pts, L);
+      snowLip(ctx, pts);
+      icicleRow(ctx, pts, L);
     }
     cracks(ctx, paths[i].segs, cam, viewW);
   }
@@ -1977,29 +2073,75 @@ function mounds(ctx, pts, colour) {
   }
 }
 
-function icicleRow(ctx, pts, L) {
-  var acc = 30;
-  for (var j = 1; j < pts.length; j++) {
-    acc += Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
-    if (acc < 78) continue;
-    acc = 0;
-    var p = pts[j];
-    var prev = pts[j - 1], next = pts[Math.min(pts.length - 1, j + 1)];
+function varyBlocks(ctx, pts, L) {
+  var cols = [L.ice, L.iceDk, L.rock, L.band];
+  for (var i = 2; i < pts.length; i += 2) {
+    var p = pts[i];
+    var prev = pts[i - 1], next = pts[Math.min(pts.length - 1, i + 1)];
     var dx = next.x - prev.x, dy = next.y - prev.y;
     var len = Math.hypot(dx, dy) || 1;
     var nx = -dy / len, ny = dx / len;
-    var depth = snowDepth(p);
+    var hsh = Math.abs(Math.sin(p.x * 0.17 + p.y * 0.03));
+    var depth = 20 + (hsh * 70);
+    var bw = 6 + ((i * 5) % 11);
+    var x = p.x + nx * depth;
+    var y = p.y + ny * depth;
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x - bw / 2, y, bw, 4 + (i % 4));
+    if (hsh > 0.72) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = (i % 2) ? '#f472b6' : '#67e8f9';
+      ctx.fillRect(x - 2, y + 1, 3, 5);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x - 1, y + 1, 1, 2);
+    }
+    if (hsh > 0.55 && hsh < 0.62) {
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(x - 4, y + 6, 8, 5);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function snowLip(ctx, pts) {
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  for (var i = 0; i < pts.length; i++) {
+    var prev = pts[Math.max(0, i - 1)];
+    var next = pts[Math.min(pts.length - 1, i + 1)];
+    var dx = next.x - prev.x, dy = next.y - prev.y;
+    var len = Math.hypot(dx, dy) || 1;
+    var x = pts[i].x + (-dy / len) * 3;
+    var y = pts[i].y + (dx / len) * 3;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+}
+
+function icicleRow(ctx, pts, L) {
+  for (var j = 2; j < pts.length - 1; j++) {
+    var hsh = Math.abs(Math.sin(pts[j].x * 0.11 + j));
+    if (hsh < 0.62) continue;
+    var p = pts[j];
+    var prev = pts[j - 1], next = pts[j + 1];
+    var dx = next.x - prev.x, dy = next.y - prev.y;
+    var len = Math.hypot(dx, dy) || 1;
+    var nx = -dy / len, ny = dx / len;
+    var depth = snowDepth(p) - 1;
     var x = p.x + nx * depth, y = p.y + ny * depth;
-    var drop = 8 + (j % 5) * 4;
-    ctx.fillStyle = '#f8fafc';
+    var drop = 5 + Math.floor(hsh * 18);
+    var wide = 2 + (hsh > 0.85 ? 2 : 0);
+    ctx.fillStyle = hsh > 0.8 ? '#e0f2fe' : '#f8fafc';
     ctx.beginPath();
-    ctx.moveTo(x - ny * 3, y + nx * 3);
-    ctx.lineTo(x + ny * 3, y - nx * 3);
+    ctx.moveTo(x - ny * wide, y + nx * wide);
+    ctx.lineTo(x + ny * wide, y - nx * wide);
     ctx.lineTo(x + nx * drop, y + ny * drop);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = L.iceDk;
-    ctx.fillRect(x + nx * (drop - 2) - 1, y + ny * (drop - 2) - 1, 2, 2);
   }
 }
 
@@ -2158,21 +2300,28 @@ function drawEntities(ctx, G) {
 
 function drawGem(ctx, e, time) {
   var hues = ['#f472b6', '#22d3ee', '#4ade80', '#facc15', '#c084fc'];
-  var col = hues[Math.abs(Math.floor(e.hue)) % 5];
-  var frame = Math.floor(time * 8 + e.x * 0.02) % 8;
-  var bob = [0, -1, -2, -1, 0, 1, 2, 1][frame];
+  var lights = ['#fbcfe8', '#a5f3fc', '#bbf7d0', '#fef08a', '#e9d5ff'];
+  var n = Math.abs(Math.floor(e.hue)) % 5;
+  var frame = Math.floor(time * 8 + e.x * 0.05) % 8;
+  var bob = [0, -1, -2, -2, -1, 0, 1, 1][frame];
   var y = (e.y + bob) | 0;
   var x = e.x | 0;
-  var squeeze = [0, 1, 2, 1, 0, 1, 2, 1][frame];
   ctx.fillStyle = '#0f172a';
-  ctx.fillRect(x - 6 + squeeze, y - 10, 12 - squeeze * 2, 16);
-  ctx.fillStyle = col;
-  ctx.fillRect(x - 4 + squeeze, y - 8, 8 - squeeze * 2, 12);
+  ctx.beginPath();
+  ctx.moveTo(x, y - 12); ctx.lineTo(x + 8, y - 2); ctx.lineTo(x + 5, y + 8); ctx.lineTo(x - 5, y + 8); ctx.lineTo(x - 8, y - 2);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = hues[n];
+  ctx.beginPath();
+  ctx.moveTo(x, y - 10); ctx.lineTo(x + 6, y - 2); ctx.lineTo(x + 3, y + 6); ctx.lineTo(x - 3, y + 6); ctx.lineTo(x - 6, y - 2);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = lights[n];
+  ctx.beginPath();
+  ctx.moveTo(x, y - 9); ctx.lineTo(x + 3, y - 2); ctx.lineTo(x, y - 1); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - 2, y - 6, 2, 3);
-  if (frame === 2 || frame === 6) {
-    ctx.fillRect(x + 6, y - 12, 2, 2);
-    ctx.fillRect(x - 8, y - 2, 2, 2);
+  ctx.fillRect(x - 2, y - 7, 2, 2);
+  if (frame === 1 || frame === 5) {
+    ctx.fillRect(x + 7, y - 12, 2, 2);
+    ctx.fillRect(x - 9, y - 4, 2, 2);
   }
 }
 
@@ -2200,19 +2349,20 @@ function drawFlag(ctx, e, time) {
 
 function drawSign(ctx, e) {
   ctx.fillStyle = '#78350f';
-  ctx.fillRect(e.x - 2, e.y - 28, 4, 28);
-  var scale = 2;
-  var tw = textWidth(e.text, scale) + 10;
-  ctx.fillStyle = '#d6b483';
-  ctx.fillRect(e.x - tw / 2, e.y - 40, tw, 16);
+  ctx.fillRect(e.x - 2, e.y - 34, 4, 34);
+  var scale = 3;
+  var tw = textWidth(e.text, scale) + 12;
+  ctx.fillStyle = '#e7c89a';
+  ctx.fillRect(e.x - tw / 2, e.y - 52, tw, 20);
   ctx.fillStyle = '#78350f';
-  ctx.fillRect(e.x - tw / 2, e.y - 40, tw, 2);
-  ctx.fillRect(e.x - tw / 2, e.y - 26, tw, 2);
-  drawPixelText(ctx, e.text, e.x, e.y - 38, scale, '#431407', 'center');
+  ctx.fillRect(e.x - tw / 2, e.y - 52, tw, 2);
+  ctx.fillRect(e.x - tw / 2, e.y - 34, tw, 2);
+  ctx.fillRect(e.x - tw / 2, e.y - 52, 2, 20);
+  ctx.fillRect(e.x + tw / 2 - 2, e.y - 52, 2, 20);
+  drawPixelText(ctx, e.text, e.x, e.y - 48, scale, '#431407', 'center');
   ctx.fillStyle = '#9a3412';
-  if (e.arrow > 0) ctx.fillRect(e.x + tw / 2, e.y - 34, 6, 4);
-  else if (e.arrow < 0) ctx.fillRect(e.x - 3, e.y - 46, 6, 6);
-  else ctx.fillRect(e.x + tw / 2 - 2, e.y - 36, 6, 4);
+  if (e.arrow < 0) ctx.fillRect(e.x - 3, e.y - 58, 6, 6);
+  else ctx.fillRect(e.x + tw / 2, e.y - 44, 7, 4);
 }
 
 function drawCrab(ctx, e, time) {
@@ -2236,6 +2386,25 @@ function drawSpring(ctx, e, time) {
   ctx.fillRect(e.x - 6, y - 18, 4, 2);
 }
 
+function drawScarf(ctx, time, speed) {
+  var reach = 8 + Math.min(16, speed / 45);
+  var x = -12, y = -20;
+  for (var seg = 0; seg < 3; seg++) {
+    var nx = x - reach * 0.42;
+    var ny = y + Math.round(Math.sin(time * 9 + seg * 1.4) * (2 + seg * 2));
+    ctx.fillStyle = seg === 1 ? '#9f1239' : '#e11d48';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 2);
+    ctx.lineTo(x, y + 3);
+    ctx.lineTo(nx, ny + 2);
+    ctx.lineTo(nx, ny - 2);
+    ctx.closePath();
+    ctx.fill();
+    x = nx;
+    y = ny;
+  }
+}
+
 function drawPlayer(ctx, G) {
   var p = G.player;
   if (G.invuln > 0 && Math.floor(G.time * 16) % 2 === 0 && !G.won) return;
@@ -2257,13 +2426,13 @@ function drawPlayer(ctx, G) {
   }
   var squash = p.squash || 0;
   var face = p.face < 0 ? -1 : 1;
+  var lean = 0;
+  if (pose.indexOf('sprint') === 0) lean = 0.38;
+  else if (pose.indexOf('run') === 0) lean = 0.24;
+  else if (pose.indexOf('walk') === 0) lean = 0.06;
   ctx.scale(face * (1 + squash * 0.65), 1 - squash);
-  var trail = Math.min(12, Math.floor(speed / 70));
-  for (var t = 1; t <= trail; t++) {
-    ctx.fillStyle = t % 2 ? '#9f1239' : '#e11d48';
-    var flap = Math.round(Math.sin(G.time * 16 + t) * (1 + t * 0.15));
-    ctx.fillRect(-16 - t * 3, -20 + flap, 3, 3);
-  }
+  ctx.rotate(lean);
+  drawScarf(ctx, G.time, speed);
   if (speed > 480) {
     ctx.globalAlpha = 0.35;
     ctx.drawImage(bakeSprite('p16-' + pose, PEBBLE16[pose] || PEBBLE16.idle), -Math.floor(18) - 8, -44);
@@ -2285,9 +2454,9 @@ function drawPlayer(ctx, G) {
 }
 
 function pixelView(w, h) {
-  var short = Math.min(w, h);
-  var scale = Math.max(1, Math.round(short / 400));
-  return { w: Math.max(160, Math.round(w / scale)), h: Math.max(160, Math.round(h / scale)), scale: scale };
+  var SHORT = 240;
+  if (h <= w) return { h: SHORT, w: Math.max(SHORT, Math.round(w * SHORT / h)), scale: h / SHORT };
+  return { w: SHORT, h: Math.max(SHORT, Math.round(h * SHORT / w)), scale: w / SHORT };
 }
 
 var gameBuf = null;
@@ -2329,7 +2498,7 @@ function buildUI(screen, w, h, safe) {
   var btnW = Math.min(300, w - safe.l - safe.r - 8);
   var btnH = h < 360 ? 56 : 72;
   if (screen === 'title') {
-    var py = wide ? (h - btnH) / 2 : h * 0.58;
+    var py = wide ? (h < 300 ? h - safe.b - btnH - 4 : (h - btnH) / 2) : h * 0.58;
     py = clamp(py, safe.t + 120, h - safe.b - btnH - 8);
     var px = wide ? w - safe.r - btnW - 8 : (w - btnW) / 2;
     buttons.push(button('play', px, py, btnW, btnH, 'PLAY', true));
@@ -2366,7 +2535,7 @@ function buildUI(screen, w, h, safe) {
       if (secondary) buttons.push(button('secondary', (w - Math.min(220, btnW)) / 2, yb - bh3 - 10, Math.min(220, btnW), 46, secondary, false));
     }
   } else if (screen === 'play') {
-    var bsz = h < 360 ? 54 : 66;
+    var bsz = h >= 360 ? 52 : Math.round(Math.max(26, Math.min(36, h * 0.13)));
     var by = h - safe.b - bsz;
     buttons.push(button('left', safe.l, by, bsz, bsz, '◀', false));
     buttons.push(button('right', safe.l + bsz + 8, by, bsz, bsz, '▶', false));
@@ -2380,7 +2549,7 @@ function buildUI(screen, w, h, safe) {
 
 function drawButton(ctx, b) {
   var touch = b.id === 'left' || b.id === 'right' || b.id === 'jump' || b.id === 'slide';
-  ctx.fillStyle = touch ? 'rgba(8,20,32,0.28)' : (b.primary ? '#f4fbff' : 'rgba(8,20,32,0.72)');
+  ctx.fillStyle = touch ? 'rgba(8,20,32,0.16)' : (b.primary ? '#f4fbff' : 'rgba(8,20,32,0.72)');
   ctx.strokeStyle = touch ? 'rgba(248,250,252,0.8)' : (b.primary ? '#083044' : '#e7f4fb');
   ctx.lineWidth = b.primary && !touch ? 4 : 2;
   roundRect(ctx, b.x, b.y, b.w, b.h, touch ? 2 : 8);
@@ -2493,8 +2662,9 @@ function drawMenus(ctx, G, w, h, safe, ui) {
     drawPixelText(ctx, 'THE PENGUIN', cx, ty + logo * 5 + 10, h < 400 ? 2 : 3, '#bae6fd', 'center');
     drawPixelText(ctx, 'RELIGHT THE AURORA', cx, ty + logo * 5 + (h < 400 ? 28 : 36), 2, '#e2e8f0', 'center');
     ctx.save();
-    ctx.translate(cx | 0, (ty + (stacked ? 210 : 168)) | 0);
-    ctx.scale(2, 2);
+    var fig = h < 300 ? 1 : 2;
+    ctx.translate(cx | 0, (ty + (stacked ? 168 : (h < 300 ? 112 : 168))) | 0);
+    ctx.scale(fig, fig);
     ctx.imageSmoothingEnabled = false;
     drawPebbleSprite(ctx, 'win', 0);
     ctx.restore();
@@ -2552,10 +2722,13 @@ function wrapText(ctx, text, x, y, maxW, lh) {
 
 function updateCamera(G, w, h, dt) {
   var p = G.player;
-  var look = clamp((p.grounded ? p.gs : p.vx) / PHYS.max, -1, 1) * Math.min(90, w * 0.12);
-  var tx = p.x + look - w * 0.38;
-  var ty = p.y - h * (h > w ? 0.62 : 0.64);
-  var k = 1 - Math.exp(-8 * dt);
+  var spd = p.grounded ? p.gs : p.vx;
+  var look = clamp(spd / 420, -1, 1) * Math.min(78, w * 0.26);
+  var tx = p.x + look - w * 0.34;
+  /* Feet sit just below the middle in landscape, and at 63% in portrait. */
+  var focus = h > w ? 0.63 : 0.58;
+  var ty = p.y - h * focus;
+  var k = 1 - Math.exp(-4.2 * dt);
   if (!G.cam.ready) { G.cam.x = tx; G.cam.y = ty; G.cam.ready = true; }
   else { G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k; }
 }
